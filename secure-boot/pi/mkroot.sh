@@ -1,0 +1,49 @@
+#!/bin/bash
+# Build time, arm64: collect the initramfs tree (/opt/initroot) and boot files (/opt/boot).
+set -euo pipefail
+R=/opt/initroot
+B=/opt/boot
+KVER=$(cat /opt/kernel/version)
+
+mkdir -p $R/{proc,sys,dev,run,boot,etc,usr/bin,usr/sbin,usr/lib,usr/lib/firmware/brcm} $B/overlays
+ln -s usr/bin $R/bin; ln -s usr/sbin $R/sbin; ln -s usr/lib $R/lib
+
+# A program and every library it loads.
+add() {
+    cp -L "$1" "$R$2"
+    for lib in $(ldd "$1" | grep -o '/[^ ]*' ); do
+        mkdir -p "$R$(dirname "$lib")"
+        cp -L "$lib" "$R$lib"
+    done
+}
+cp /usr/bin/busybox $R/usr/bin/busybox
+for applet in $(busybox --list); do
+    case $applet in busybox|modprobe|kexec) ;; *) ln -sf busybox "$R/usr/bin/$applet" ;; esac
+done
+add "$(command -v kmod)" /usr/sbin/modprobe
+add "$(command -v wpa_supplicant)" /usr/sbin/wpa_supplicant
+add "$(command -v kexec)" /usr/sbin/kexec
+add /tmp/sbloader /usr/sbin/sbloader
+cp /tmp/loader/init $R/init
+cp /tmp/loader/udhcpc.sh $R/etc/udhcpc.sh
+chmod 755 $R/init $R/etc/udhcpc.sh
+
+M=/usr/lib/modules/$KVER
+mkdir -p $R$M
+for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac brcmfmac_wcc; do
+    modprobe -S "$KVER" --show-depends "$m" | awk '/^insmod/{print $2}'
+done | sort -u | while read -r ko; do cp --parents "$ko" $R; done
+cp $M/modules.builtin $M/modules.order $R$M/
+cp $M/modules.builtin.modinfo $R$M/ 2>/dev/null || true
+depmod -b $R/usr "$KVER"
+
+for f in /usr/lib/firmware/brcm/brcmfmac43455-sdio*; do
+    [ -e "$f" ] && cp -L "$f" $R/usr/lib/firmware/brcm/
+done
+cp -L /usr/lib/firmware/regulatory.db /usr/lib/firmware/regulatory.db.p7s $R/usr/lib/firmware/
+
+cp /usr/lib/raspi-firmware/start4.elf /usr/lib/raspi-firmware/fixup4.dat $B/
+cp /opt/kernel/bcm2711-rpi-4-b.dtb /opt/kernel/Image.gz $B/
+cp /opt/kernel/overlays/* $B/overlays/
+gzip -t $B/Image.gz
+echo "$KVER" > $B/kernel-version

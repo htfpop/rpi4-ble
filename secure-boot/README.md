@@ -1,0 +1,112 @@
+# Pi 4 secure boot with a Pico W key server
+
+The Pi 4 boots U-Boot, which starts only an image signed with your key. That image joins
+Wi-Fi, connects to the Pico W over mutual TLS, and waits for you to press BOOTSEL. The Pico
+then releases the AES key, and the Pi decrypts `payload.sbb` and runs it.
+
+- Payload: AES-256-GCM, signed with RSA-4096 (PSS, SHA-256)
+- Boot image: SHA-256 and RSA-4096, checked by U-Boot
+- TLS 1.2 with ECDSA P-256 certificates, each side pinned to the other
+
+## Day to day: build a bundle
+
+    build-bundle.bat C:\path\to\program
+    build-bundle.bat C:\path\to\program --key C:\path\to\prod.key -o payload.sbb
+
+Copy `payload.sbb` onto the Pi's card. No rebuild is needed.
+
+`--key` takes a file (32 bytes or 64 hex digits), `env:NAME`, `hex:...` or `test-ff`.
+Without it, `aes.key` in your key folder is used.
+
+There are two payload types:
+
+- `exec` (default): a 64-bit ARM Linux program or shell script, run as root from memory on one
+  core. The loader has very few libraries, so link programs statically.
+- `kernel`: an OS kernel started with kexec. It gets all four cores.
+
+## Keep your current Raspberry Pi OS
+
+The payload is your Pi's own kernel, so your services (Bluetooth commands, Remote Desktop)
+start as before. Only the boot system and kernel are checked and encrypted: the Linux
+partition stays as it is.
+
+1. Run `build-firmware.bat` and flash the Pico (see First time).
+2. Shut the Pi down and put its card in the PC. If Windows offers to format a drive, say no.
+3. Copy **everything** on the card's boot drive (shown here as `E:`) to a backup folder.
+4. From this folder:
+
+       build-bundle.bat E:\kernel8.img --type kernel --cmdline-file E:\cmdline.txt -o E:\payload.sbb
+
+5. Copy everything inside `%USERPROFILE%\.pi-secure-boot\out\sdcard` onto `E:`, replacing files.
+6. Eject, boot the Pi, and press BOOTSEL when the Pico double-blinks.
+
+To go back, copy your backup onto `E:` again.
+
+- **Hold Pi updates.** An update to the kernel or firmware overwrites the signed `.dtb`, and the
+  Pi then refuses to boot. On the Pi: `sudo apt-mark hold raspi-firmware linux-image-rpi-v8`.
+  After an update, copy the `sdcard` files again and rebuild the bundle.
+- Your own `config.txt` lines are replaced (for example USB serial over USB-C).
+
+## First time
+
+1. Start Docker Desktop.
+2. Run `build-firmware.bat`. It creates your keys and opens `wifi.conf`. Enter your 2.4 GHz
+   network, save, and run it again. The first run takes a while.
+3. **Pico:** hold BOOTSEL while plugging it in, then drag `keypico.uf2` onto the `RPI-RP2` drive.
+   Unplug and power it normally.
+4. **Pi:** to keep your current system, follow the section above. To try the chain alone, copy
+   everything inside `out\sdcard` and a `payload.sbb` to a FAT32 card.
+5. When the Pico double-blinks, press BOOTSEL.
+
+Keys and build output are in `%USERPROFILE%\.pi-secure-boot`, outside OneDrive.
+
+For a first try, use `examples\hello.sh` as the payload: drag it onto `build-bundle.bat`.
+
+## LEDs
+
+| Moment | Pi 4 (green) | Pico W |
+|---|---|---|
+| Starting, joining Wi-Fi | blinking | slow blink |
+| Waiting for your press | blinking | double blink |
+| Success | steady | steady |
+| Failure | off | rapid blink |
+
+The Pico allows 60 seconds for the press.
+
+## Changing keys
+
+- **AES key:** put the new key in `aes.key` (or pass `--key` to both scripts), run
+  `build-firmware.bat`, reflash the Pico, and rebuild your bundles.
+- **Signing key or certificates:** delete the files in the key folder, run
+  `build-firmware.bat`, then reflash the Pico and recopy the card.
+
+The default AES key is 32 bytes of `0xFF`. It protects nothing until you change it.
+
+## What this does not protect against
+
+- **Someone who swaps the card's `u-boot.bin` or `.dtb`.** Nothing checks U-Boot or the public
+  key it uses. Closing that
+  needs the Pi 4's one-time-programmable secure boot fuses, which cannot be undone. Not done here.
+- **Someone who copies the card.** It holds the Wi-Fi password and the Pi's TLS key, so they
+  can ask the Pico for the AES key. They still need you to press BOOTSEL: press it only when
+  you are booting your own Pi.
+- **Someone who has the Pico.** The AES key is in its flash and can be read over USB.
+- **The payload once running.** The decrypted program is in the Pi's memory.
+
+## Tested so far
+
+In an emulator (QEMU raspi4b): U-Boot starts the signed image and refuses a damaged one, and the
+loader hands off with kexec to the stock Raspberry Pi kernel, which mounts its root partition with
+all four cores. Wi-Fi and the Pico steps were faked there. The loader's TLS and decryption pass
+against a stand-in Pico. Nothing has run on a real Pi 4 or Pico W yet, so Wi-Fi, the LEDs, the
+BOOTSEL button, the link between the two boards, Bluetooth and Remote Desktop are unproven.
+
+The loader uses Raspberry Pi's kernel rebuilt with kexec. The first build compiles it (about 20
+minutes); Docker keeps the result, and `ccache` speeds up recompiles.
+
+## Tests
+
+    .venv\Scripts\python -m pytest tests\test_sbtool.py
+
+`tests/mock_pico_e2e.py` checks the Pi's loader against a stand-in Pico (run it in Linux).
+`build-firmware.bat` also checks that the signed image verifies and an unsigned copy does not.

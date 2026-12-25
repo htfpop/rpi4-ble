@@ -111,6 +111,12 @@ Nordic UART TX characteristic (`6e400003-...`) and write messages to RX (`6e4000
 
 Messages are logged to `~/ble-messages.log`, with Wi-Fi passwords hidden.
 
+## Secure boot
+
+[secure-boot/](secure-boot/) makes the Pi 4 start only a signed boot system, then boot its
+encrypted kernel after a Pico W releases the key on a button press. Tested in an emulator only,
+not yet on the hardware.
+
 ## Security
 
 > [!WARNING]

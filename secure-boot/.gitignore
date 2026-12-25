@@ -1,0 +1,7 @@
+.venv/
+build/
+__pycache__/
+.pytest_cache/
+*.sbb
+*.key
+pico_secrets.h

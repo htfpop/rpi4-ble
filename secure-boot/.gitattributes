@@ -1,0 +1,7 @@
+*.sh text eol=lf
+*.its text eol=lf
+*.config text eol=lf
+pi/loader/init text eol=lf
+examples/*.sh text eol=lf
+pi/trim.sh text eol=lf
+*.bat text eol=crlf

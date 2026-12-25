@@ -1,0 +1,66 @@
+#!/bin/sh
+# First program on the Pi, inside the signed image. It never opens a shell:
+# every failure ends in refuse(), with the LED off.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LED=/sys/class/leds/ACT
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs -o mode=0700 tmpfs /run
+
+led() { echo none > $LED/trigger; echo "$1" > $LED/brightness; }
+say() { echo "secure boot: $*" > /dev/console; }
+refuse() {
+    say "REFUSED: $*"
+    killall wpa_supplicant 2>/dev/null
+    ip link set wlan0 down 2>/dev/null
+    led 0
+    while :; do sleep 3600; done
+}
+
+for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac; do
+    /usr/sbin/modprobe -q $m
+done
+echo timer > $LED/trigger
+echo 250 > $LED/delay_on
+echo 250 > $LED/delay_off
+
+found=
+for try in $(seq 20); do
+    for dev in /dev/mmcblk0p1 /dev/mmcblk1p1; do
+        mount -t vfat -o ro $dev /boot 2>/dev/null && found=1 && break 2
+    done
+    sleep 1
+done
+[ -n "$found" ] || refuse "no boot partition"
+[ -f /boot/payload.sbb ] || refuse "payload.sbb is missing"
+
+for try in $(seq 20); do [ -e /sys/class/net/wlan0 ] && break; sleep 1; done
+[ -e /sys/class/net/wlan0 ] || refuse "no Wi-Fi interface"
+wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null || refuse "Wi-Fi setup failed"
+udhcpc -i wlan0 -n -q -t 20 -T 3 -s /etc/udhcpc.sh >/dev/null || refuse "no network"
+
+say "asking the Pico for the key: press its BOOTSEL button"
+result=$(sbloader /boot/payload.sbb /run/payload) || refuse "payload not opened"
+umount /boot
+led 1
+
+case "$result" in
+    exec)
+        /run/payload
+        code=$?
+        [ $code -eq 0 ] || refuse "the program failed ($code)"
+        say "the program finished"
+        while :; do sleep 3600; done ;;
+    kernel*)
+        cmdline=${result#kernel }
+        killall wpa_supplicant 2>/dev/null
+        ip link set wlan0 down
+        /usr/sbin/modprobe -r brcmfmac_wcc brcmfmac 2>/dev/null
+        /usr/sbin/kexec -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" &&
+            /usr/sbin/kexec -e
+        refuse "could not start the kernel" ;;
+    *)
+        refuse "unknown payload type" ;;
+esac

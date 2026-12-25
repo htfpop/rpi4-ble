@@ -1,0 +1,41 @@
+/dts-v1/;
+/ {
+	description = "Pi 4 secure loader";
+	#address-cells = <1>;
+
+	images {
+		kernel {
+			description = "Raspberry Pi kernel";
+			data = /incbin/("Image.gz");
+			type = "kernel";
+			arch = "arm64";
+			os = "linux";
+			compression = "gzip";
+			load = <0x00080000>;
+			entry = <0x00080000>;
+			hash-1 { algo = "sha256"; };
+		};
+		ramdisk {
+			description = "loader initramfs";
+			data = /incbin/("initramfs.gz");
+			type = "ramdisk";
+			arch = "arm64";
+			os = "linux";
+			compression = "none";
+			hash-1 { algo = "sha256"; };
+		};
+	};
+
+	configurations {
+		default = "conf";
+		conf {
+			kernel = "kernel";
+			ramdisk = "ramdisk";
+			signature-1 {
+				algo = "sha256,rsa4096";
+				key-name-hint = "sign";
+				sign-images = "kernel", "ramdisk";
+			};
+		};
+	};
+};
