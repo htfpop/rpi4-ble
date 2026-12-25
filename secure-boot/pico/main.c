@@ -84,19 +84,59 @@ static void store_wifi(const struct wifi_settings *settings) {
     restore_interrupts(flags);
 }
 
+static const char *status_text(void) {
+    static char text[96];
+    static const char *names[] = {"waiting for the Pi", "waiting for BOOTSEL", "key sent", "failed"};
+    int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
+    if (link != CYW43_LINK_UP)
+        snprintf(text, sizeof(text), "not on Wi-Fi (status %d; -1 failed, -2 network not found, -3 wrong password)", link);
+    else
+        snprintf(text, sizeof(text), "%s, IP %s", names[state], ip4addr_ntoa(netif_ip4_addr(netif_default)));
+    return text;
+}
+
+static int on_scan(void *env, const cyw43_ev_scan_result_t *result) {
+    if (result) wifi_setup_found(&wifi, result->ssid, result->ssid_len, result->rssi);
+    return 0;
+}
+
+static bool scanning;
+
+static void start_scan(void) {
+    cyw43_wifi_scan_options_t options = {0};
+    /* A join still in progress would block the scan. */
+    if (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP)
+        cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+    scanning = cyw43_wifi_scan(&cyw43_state, &options, NULL, on_scan) == 0;
+    if (!scanning) wifi_setup_scan_done(&wifi); /* says none were found */
+}
+
 /* Changes need the button held, so software on the PC cannot make them alone. */
 static void read_serial(void) {
+    if (scanning && !cyw43_wifi_scan_active(&cyw43_state)) {
+        scanning = false;
+        wifi_setup_scan_done(&wifi);
+        typed_ms = now_ms();
+    }
+    /* A menu left open must not block the BOOTSEL press that releases the key. */
+    if (wifi_setup_busy(&wifi) && now_ms() - typed_ms > 120000) {
+        wifi_setup_cancel(&wifi);
+        printf("\nmenu timed out, nothing changed\n");
+    }
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
         typed_ms = now_ms();
         enum wifi_action action = wifi_setup_key(&wifi, c);
-        if (action == WIFI_NONE) continue;
+        if (action == WIFI_SCAN) start_scan();
+        if (action == WIFI_STATUS) printf("%s\nSelect: ", status_text());
+        if (action != WIFI_SAVE && action != WIFI_FORGET) continue;
         if (!bootsel_pressed()) {
-            printf("not done: hold BOOTSEL while you press Enter\n");
+            printf("Not done: hold BOOTSEL while you press Enter (0 = back): ");
+            fflush(stdout);
             continue;
         }
         store_wifi(action == WIFI_SAVE ? &wifi.next : NULL);
-        printf("done, restarting. Let go of BOOTSEL.\n");
+        printf("Done, restarting. Let go of BOOTSEL.\n");
         sleep_ms(1000);
         watchdog_reboot(0, 0, 0);
         for (;;) {}
@@ -214,14 +254,10 @@ static bool start_server(void) {
 static void report(void) {
     static uint32_t last;
     if (now_ms() - last < 5000) return;
-    if (wifi_setup_busy(&wifi) && now_ms() - typed_ms < 60000) return; /* do not talk over typing */
     last = now_ms();
-    static const char *names[] = {"waiting for the Pi", "waiting for BOOTSEL", "key sent", "failed"};
-    int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
-    if (link != CYW43_LINK_UP)
-        printf("joining Wi-Fi (status %d; -1 failed, -2 network not found, -3 wrong password)\n", link);
-    else
-        printf("%s, IP %s\n", names[state], ip4addr_ntoa(netif_ip4_addr(netif_default)));
+    /* do not talk over the menu */
+    if (wifi_setup_busy(&wifi) || (typed_ms && now_ms() - typed_ms < 60000)) return;
+    printf("%s  [press Enter for the menu]\n", status_text());
 }
 
 static void idle(uint32_t ms) {
@@ -244,7 +280,7 @@ int main(void) {
     uint32_t tried = now_ms();
     while (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP) {
         idle(100);
-        if (now_ms() - tried > 20000) {
+        if (now_ms() - tried > 20000 && !wifi_setup_busy(&wifi)) {
             cyw43_arch_wifi_connect_async(wifi.current.ssid, wifi.current.password, CYW43_AUTH_WPA2_AES_PSK);
             tried = now_ms();
         }

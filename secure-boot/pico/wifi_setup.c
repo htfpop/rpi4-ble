@@ -1,16 +1,34 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "wifi_setup.h"
 
-static void help(void) {
-    printf("Commands:\n"
-           "  ssid NAME  set the 2.4 GHz network name\n"
-           "  password   type the password (not shown)\n"
-           "  save       hold BOOTSEL and press Enter: store and restart\n"
-           "  cancel     drop unsaved changes\n"
-           "  show       print the network name\n"
-           "  forget     hold BOOTSEL and press Enter: use the built-in settings\n");
+static void menu(const struct wifi_setup *s) {
+    printf("\n==== Pico key server: Wi-Fi ====\n"
+           "  Network: \"%s\"%s\n"
+           "  1) Choose a network from a list\n"
+           "  2) Type a network name\n"
+           "  3) Change the password\n"
+           "  4) Save and restart\n"
+           "  5) Forget saved settings\n"
+           "  6) Show status\n"
+           "  0) Cancel changes\n"
+           "Select: ",
+           s->next.ssid, s->changed ? "  (not saved yet)" : "");
+}
+
+static void ask(struct wifi_setup *s, enum wifi_step step) {
+    s->step = step;
+    if (step == STEP_NAME) printf("Network name (0 = back): ");
+    if (step == STEP_PASSWORD) printf("Password for \"%s\" (0 = back): ", s->next.ssid);
+    if (step == STEP_SAVE) printf("To save \"%s\", hold BOOTSEL and press Enter (0 = back): ", s->next.ssid);
+    if (step == STEP_FORGET) printf("To forget, hold BOOTSEL and press Enter (0 = back): ");
+}
+
+static void back(struct wifi_setup *s) {
+    s->step = STEP_MENU;
+    menu(s);
 }
 
 void wifi_setup_init(struct wifi_setup *s, const char *ssid, const char *password) {
@@ -21,45 +39,121 @@ void wifi_setup_init(struct wifi_setup *s, const char *ssid, const char *passwor
     s->next = s->current;
 }
 
+void wifi_setup_cancel(struct wifi_setup *s) {
+    s->next = s->current;
+    s->changed = false;
+    s->step = STEP_MENU;
+    memset(s->line, 0, sizeof(s->line));
+    s->len = 0;
+}
+
 bool wifi_setup_busy(const struct wifi_setup *s) {
-    return s->len > 0 || s->secret || s->changed;
+    return s->len > 0 || s->step != STEP_MENU || s->changed;
+}
+
+void wifi_setup_found(struct wifi_setup *s, const uint8_t *ssid, size_t len, int rssi) {
+    char name[33];
+    if (!len || len > 32) return;
+    for (size_t i = 0; i < len; i++)
+        if (ssid[i] < 32 || ssid[i] == 127) return; /* hidden, or would upset the terminal */
+    memcpy(name, ssid, len);
+    name[len] = 0;
+    int i;
+    for (i = 0; i < s->count; i++) {
+        if (strcmp(s->found[i].ssid, name) == 0) {
+            if (rssi <= s->found[i].rssi) return;
+            memmove(&s->found[i], &s->found[i + 1], (size_t)(s->count - i - 1) * sizeof(s->found[0]));
+            s->count--;
+            break;
+        }
+    }
+    for (i = 0; i < s->count && s->found[i].rssi >= rssi; i++) {}
+    if (i == WIFI_MAX_FOUND) return;
+    if (s->count == WIFI_MAX_FOUND) s->count--;
+    memmove(&s->found[i + 1], &s->found[i], (size_t)(s->count - i) * sizeof(s->found[0]));
+    strcpy(s->found[i].ssid, name);
+    s->found[i].rssi = rssi;
+    s->count++;
+}
+
+void wifi_setup_scan_done(struct wifi_setup *s) {
+    if (s->step != STEP_SCANNING) return;
+    if (!s->count) {
+        printf("No networks found. Try again.\n");
+        back(s);
+        return;
+    }
+    printf("\n2.4 GHz networks, strongest first:\n");
+    for (int i = 0; i < s->count; i++)
+        printf("  %2d) %s  (%d dBm)\n", i + 1, s->found[i].ssid, s->found[i].rssi);
+    printf("Select a number (0 = back): ");
+    s->step = STEP_PICK;
 }
 
 static enum wifi_action run_line(struct wifi_setup *s) {
     const char *line = s->line;
-    if (s->secret) {
-        s->secret = false;
+    if (strcmp(line, "0") == 0) {
+        if (s->step == STEP_MENU) {
+            wifi_setup_cancel(s);
+            menu(s);
+        } else {
+            back(s);
+        }
+        return WIFI_NONE;
+    }
+    switch (s->step) {
+    case STEP_MENU:
+        if (strcmp(line, "1") == 0) {
+            s->step = STEP_SCANNING;
+            s->count = 0;
+            printf("Scanning...\n");
+            return WIFI_SCAN;
+        }
+        if (strcmp(line, "2") == 0) ask(s, STEP_NAME);
+        else if (strcmp(line, "3") == 0) ask(s, STEP_PASSWORD);
+        else if (strcmp(line, "4") == 0) ask(s, STEP_SAVE);
+        else if (strcmp(line, "5") == 0) ask(s, STEP_FORGET);
+        else if (strcmp(line, "6") == 0) return WIFI_STATUS;
+        else menu(s);
+        break;
+    case STEP_SCANNING:
+        break;
+    case STEP_PICK: {
+        char *end;
+        long n = strtol(line, &end, 10);
+        if (*end || n < 1 || n > s->count) {
+            printf("Select a number from 1 to %d (0 = back): ", s->count);
+        } else {
+            strcpy(s->next.ssid, s->found[n - 1].ssid);
+            s->changed = true;
+            ask(s, STEP_PASSWORD);
+        }
+        break;
+    }
+    case STEP_NAME:
+        if (s->len < 1 || s->len > 32) {
+            printf("A network name is 1 to 32 characters.\n");
+            ask(s, STEP_NAME);
+        } else {
+            strcpy(s->next.ssid, line);
+            s->changed = true;
+            ask(s, STEP_PASSWORD);
+        }
+        break;
+    case STEP_PASSWORD:
         if (s->len < 8 || s->len > 63) {
-            printf("not changed: a password is 8 to 63 characters\n");
+            printf("A password is 8 to 63 characters.\n");
+            ask(s, STEP_PASSWORD);
         } else {
             strcpy(s->next.password, line);
             s->changed = true;
-            printf("password set; type save to keep it\n");
+            ask(s, STEP_SAVE);
         }
-    } else if (strncmp(line, "ssid ", 5) == 0) {
-        if (s->len < 6 || s->len - 5 > 32) {
-            printf("not changed: a network name is 1 to 32 characters\n");
-        } else {
-            strcpy(s->next.ssid, line + 5);
-            s->changed = true;
-            printf("network set to \"%s\"; type password, or save\n", s->next.ssid);
-        }
-    } else if (strcmp(line, "password") == 0) {
-        s->secret = true;
-        printf("password: ");
-    } else if (strcmp(line, "save") == 0) {
+        break;
+    case STEP_SAVE:
         return WIFI_SAVE;
-    } else if (strcmp(line, "forget") == 0) {
+    case STEP_FORGET:
         return WIFI_FORGET;
-    } else if (strcmp(line, "cancel") == 0) {
-        s->next = s->current;
-        s->changed = false;
-        printf("changes dropped\n");
-    } else if (strcmp(line, "show") == 0) {
-        printf("network in use: \"%s\"\n", s->current.ssid);
-        if (s->changed) printf("not saved yet: \"%s\"\n", s->next.ssid);
-    } else if (s->len) {
-        help();
     }
     return WIFI_NONE;
 }
@@ -76,9 +170,9 @@ enum wifi_action wifi_setup_key(struct wifi_setup *s, int c) {
         s->len = 0;
     } else if (c == 8 || c == 127) {
         if (s->len) { s->len--; printf("\b \b"); }
-    } else if (c >= 32 && c < 127 && s->len < sizeof(s->line) - 1) {
+    } else if (c >= 32 && c != 127 && c < 256 && s->len < sizeof(s->line) - 1) {
         s->line[s->len++] = (char)c;
-        putchar(s->secret ? '*' : c);
+        putchar(s->step == STEP_PASSWORD ? '*' : c);
     }
     fflush(stdout);
     return action;
