@@ -13,6 +13,7 @@ static void menu(const struct wifi_setup *s) {
            "  4) Save and restart\n"
            "  5) Forget saved settings\n"
            "  6) Network status and device info\n"
+           "  7) Ping an address\n"
            "  0) Cancel changes\n"
            "Select: ",
            s->next.ssid, s->changed ? "  (not saved yet)" : "");
@@ -23,6 +24,7 @@ static void ask(struct wifi_setup *s, enum wifi_step step) {
     if (step == STEP_NAME) printf("Network name (0 = back): ");
     if (step == STEP_PASSWORD) printf("Password for \"%s\" (0 = back): ", s->next.ssid);
     if (step == STEP_SAVE) printf("To save \"%s\", hold BOOTSEL and press Enter (0 = back): ", s->next.ssid);
+    if (step == STEP_PING) printf("IP address to ping (Enter = router, 0 = back): ");
     if (step == STEP_FORGET) printf("To forget, hold BOOTSEL and press Enter (0 = back): ");
 }
 
@@ -114,10 +116,15 @@ static enum wifi_action run_line(struct wifi_setup *s) {
         else if (strcmp(line, "4") == 0) ask(s, STEP_SAVE);
         else if (strcmp(line, "5") == 0) ask(s, STEP_FORGET);
         else if (strcmp(line, "6") == 0) return WIFI_STATUS;
+        else if (strcmp(line, "7") == 0) ask(s, STEP_PING);
         else menu(s);
         break;
     case STEP_SCANNING:
         break;
+    case STEP_PING:
+        snprintf(s->target, sizeof(s->target), "%s", line);
+        s->step = STEP_MENU;
+        return WIFI_PING;
     case STEP_PICK: {
         char *end;
         long n = strtol(line, &end, 10);

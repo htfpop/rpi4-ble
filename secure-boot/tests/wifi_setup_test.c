@@ -53,6 +53,10 @@ int main(void) {
     assert(type(&s, "\r") == WIFI_FORGET);
     wifi_setup_cancel(&s);
     assert(type(&s, "6\r") == WIFI_STATUS);
+    assert(type(&s, "7\r10.0.0.1\r") == WIFI_PING && strcmp(s.target, "10.0.0.1") == 0);
+    assert(s.step == STEP_MENU && !wifi_setup_busy(&s));
+    assert(type(&s, "7\r\r") == WIFI_PING && s.target[0] == 0);
+    assert(type(&s, "7\r0\r") == WIFI_NONE && s.step == STEP_MENU);
 
     for (int i = 0; i < 40; i++) { /* more networks than the list holds */
         char name[8];

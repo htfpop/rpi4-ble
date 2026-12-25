@@ -80,10 +80,14 @@ In the serial terminal, press Enter for a menu (no rebuild needed; 2.4 GHz, WPA2
     4) Save and restart
     5) Forget saved settings
     6) Network status and device info
+    7) Ping an address
     0) Cancel changes
 
 Option 6 shows the Wi-Fi state, IP, gateway, signal and MAC address, how many connections, keys
 and failures there have been, the board ID, build date and uptime. No password or key is shown.
+
+Option 7 sends four pings to an address you type (Enter for the router). The Pico also answers
+pings, so `ping <its IP>` from a PC checks that it is reachable.
 
 Saving and forgetting need BOOTSEL held while you press Enter. The password shows as `*`.
 Saved settings survive flashing a new `.uf2`; forgetting goes back to what `wifi.conf` had at

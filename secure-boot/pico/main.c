@@ -22,6 +22,10 @@
 #include "lwip/altcp_tls.h"
 #include "lwip/netif.h"
 #include "lwip/udp.h"
+#include "lwip/icmp.h"
+#include "lwip/inet_chksum.h"
+#include "lwip/raw.h"
+#include "lwip/prot/ip4.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/platform_time.h"
 #include "mbedtls/x509_crt.h"
@@ -138,6 +142,84 @@ static void print_status(void) {
            (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
 }
 
+/* Menu option 7: four echo requests, one a second, without blocking. */
+#define PING_ID 0x5042
+#define PING_COUNT 4
+static struct raw_pcb *ping_pcb;
+static ip_addr_t ping_addr;
+static int ping_sent, ping_got; /* ping_sent > 0 while running */
+static uint32_t ping_ms;
+static bool ping_answered;
+
+static u8_t on_ping(void *arg, struct raw_pcb *pcb, struct pbuf *p, const ip_addr_t *addr) {
+    struct icmp_echo_hdr echo;
+    u8_t first;
+    if (pbuf_copy_partial(p, &first, 1, 0) != 1) return 0;
+    u16_t skip = (first & 0x0f) * 4; /* the IP header is still on the front */
+    if (!ping_sent || ping_answered || !ip_addr_cmp(addr, &ping_addr) ||
+        pbuf_copy_partial(p, &echo, sizeof(echo), skip) != sizeof(echo) ||
+        echo.type != ICMP_ER || echo.id != lwip_htons(PING_ID) || echo.seqno != lwip_htons(ping_sent))
+        return 0;
+    ping_answered = true;
+    ping_got++;
+    printf("  reply from %s: %lu ms\n", ipaddr_ntoa(addr), (unsigned long)(now_ms() - ping_ms));
+    pbuf_free(p);
+    return 1;
+}
+
+static void send_ping(void) {
+    struct pbuf *p = pbuf_alloc(PBUF_IP, sizeof(struct icmp_echo_hdr) + 32, PBUF_RAM);
+    if (!p) return;
+    memset(p->payload, 'a', p->len);
+    struct icmp_echo_hdr *echo = p->payload;
+    echo->type = ICMP_ECHO;
+    echo->code = 0;
+    echo->chksum = 0;
+    echo->id = lwip_htons(PING_ID);
+    echo->seqno = lwip_htons(++ping_sent);
+    echo->chksum = inet_chksum(echo, p->len);
+    ping_answered = false;
+    ping_ms = now_ms();
+    raw_sendto(ping_pcb, p, &ping_addr);
+    pbuf_free(p);
+}
+
+static void start_ping(const char *target) {
+    if (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP) {
+        printf("Not on Wi-Fi, cannot ping.\nSelect: ");
+    } else if (!*target) {
+        ip_addr_copy_from_ip4(ping_addr, *netif_ip4_gw(netif_default));
+        goto go;
+    } else if (!ipaddr_aton(target, &ping_addr)) {
+        printf("That is not an IP address.\nSelect: ");
+    } else {
+        goto go;
+    }
+    fflush(stdout);
+    return;
+go:
+    if (!ping_pcb) {
+        ping_pcb = raw_new(IP_PROTO_ICMP);
+        if (!ping_pcb) return;
+        raw_recv(ping_pcb, on_ping, NULL);
+    }
+    printf("Pinging %s...\n", ipaddr_ntoa(&ping_addr));
+    ping_sent = ping_got = 0;
+    send_ping();
+}
+
+static void run_ping(void) {
+    if (!ping_sent || now_ms() - ping_ms < 1000) return;
+    if (!ping_answered) printf("  no reply\n");
+    if (ping_sent < PING_COUNT) {
+        send_ping();
+    } else {
+        printf("%d of %d answered.\nSelect: ", ping_got, PING_COUNT);
+        fflush(stdout);
+        ping_sent = 0;
+    }
+}
+
 static int on_scan(void *env, const cyw43_ev_scan_result_t *result) {
     if (result) wifi_setup_found(&wifi, result->ssid, result->ssid_len, result->rssi);
     return 0;
@@ -166,11 +248,13 @@ static void read_serial(void) {
         wifi_setup_cancel(&wifi);
         printf("\nmenu timed out, nothing changed\n");
     }
+    run_ping();
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
         typed_ms = now_ms();
         enum wifi_action action = wifi_setup_key(&wifi, c);
         if (action == WIFI_SCAN) start_scan();
+        if (action == WIFI_PING) start_ping(wifi.target);
         if (action == WIFI_STATUS) {
             print_status();
             printf("Select: ");

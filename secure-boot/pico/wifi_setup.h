@@ -15,7 +15,7 @@ struct wifi_settings {
     char password[64];
 };
 
-enum wifi_step { STEP_MENU, STEP_SCANNING, STEP_PICK, STEP_NAME, STEP_PASSWORD, STEP_SAVE, STEP_FORGET };
+enum wifi_step { STEP_MENU, STEP_SCANNING, STEP_PICK, STEP_NAME, STEP_PASSWORD, STEP_SAVE, STEP_FORGET, STEP_PING };
 
 struct wifi_setup {
     struct wifi_settings current, next; /* in use, and chosen but not saved */
@@ -25,13 +25,14 @@ struct wifi_setup {
     size_t len;
     struct { char ssid[33]; int rssi; } found[WIFI_MAX_FOUND]; /* strongest first */
     int count;
+    char target[40]; /* what to ping; empty means the gateway */
 };
 
-enum wifi_action { WIFI_NONE, WIFI_SCAN, WIFI_SAVE, WIFI_FORGET, WIFI_STATUS };
+enum wifi_action { WIFI_NONE, WIFI_SCAN, WIFI_SAVE, WIFI_FORGET, WIFI_STATUS, WIFI_PING };
 
 void wifi_setup_init(struct wifi_setup *s, const char *ssid, const char *password);
 /* Feed one character. SCAN: report results with found() then scan_done().
- * SAVE: write s->next. FORGET: erase the saved settings. */
+ * PING: ping s->target. SAVE: write s->next. FORGET: erase the saved settings. */
 enum wifi_action wifi_setup_key(struct wifi_setup *s, int c);
 void wifi_setup_found(struct wifi_setup *s, const uint8_t *ssid, size_t len, int rssi);
 void wifi_setup_scan_done(struct wifi_setup *s);
