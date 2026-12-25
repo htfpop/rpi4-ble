@@ -62,6 +62,14 @@ Keys and build output are in `%USERPROFILE%\.pi-secure-boot`, outside OneDrive.
 
 For a first try, use `examples\hello.sh` as the payload: drag it onto `build-bundle.bat`.
 
+## Pico serial log
+
+The Pico logs over its USB cable. With it plugged into the PC, find the port and open it
+(PowerShell; replace `COM5` with yours):
+
+    Get-PnpDevice -Class Ports -PresentOnly
+    putty -serial COM5 -sercfg 115200,8,n,1,N
+
 ## LEDs
 
 | Moment | Pi 4 (green) | Pico W |

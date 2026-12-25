@@ -12,4 +12,7 @@ target_link_libraries(keypico
     pico_cyw43_arch_lwip_poll
     pico_lwip_mbedtls
     pico_mbedtls)
+# Log over the USB cable (a COM port on the PC). It never prints secrets.
+pico_enable_stdio_usb(keypico 1)
+pico_enable_stdio_uart(keypico 0)
 pico_add_extra_outputs(keypico)

@@ -5,6 +5,7 @@
  *      steady           key sent
  *      rapid blink      failed (bad client, bad request or no press in time)
  */
+#include <stdio.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
@@ -74,14 +75,15 @@ static void drop_client(void) {
     client = NULL;
 }
 
-static void fail(void) {
+static void fail(const char *why) {
+    printf("FAILED: %s\n", why);
     state = FAILED;
     drop_client();
 }
 
 static err_t on_recv(void *arg, struct altcp_pcb *pcb, struct pbuf *p, err_t err) {
     if (!p) { /* the Pi hung up */
-        if (state != SENT) fail(); else drop_client();
+        if (state != SENT) fail("the Pi hung up"); else drop_client();
         return ERR_OK;
     }
     size_t room = sizeof(request) - 1 - request_len;
@@ -93,8 +95,9 @@ static err_t on_recv(void *arg, struct altcp_pcb *pcb, struct pbuf *p, err_t err
     pbuf_free(p);
     /* Data only arrives after the handshake, which required the Pi's cert. */
     if (state == WAITING && strchr(request, '\n')) {
-        if (strcmp(request, "GET KEY\n") != 0) { fail(); return ERR_OK; }
+        if (strcmp(request, "GET KEY\n") != 0) { fail("unknown request"); return ERR_OK; }
         state = NEED_PRESS;
+        printf("Pi authenticated: press BOOTSEL within %d seconds\n", PRESS_TIMEOUT_MS / 1000);
         since_ms = now_ms();
     }
     return ERR_OK;
@@ -102,7 +105,10 @@ static err_t on_recv(void *arg, struct altcp_pcb *pcb, struct pbuf *p, err_t err
 
 static void on_err(void *arg, err_t err) { /* includes failed handshakes */
     client = NULL;
-    if (state != SENT) state = FAILED;
+    if (state != SENT) {
+        state = FAILED;
+        printf("FAILED: connection lost or TLS handshake refused (lwIP error %d)\n", err);
+    }
 }
 
 static err_t on_accept(void *arg, struct altcp_pcb *pcb, err_t err) {
@@ -110,6 +116,7 @@ static err_t on_accept(void *arg, struct altcp_pcb *pcb, err_t err) {
     if (client) { altcp_abort(pcb); return ERR_ABRT; } /* one at a time */
     client = pcb;
     state = WAITING;
+    printf("connection from %s\n", ipaddr_ntoa(altcp_get_ip(pcb, 0)));
     request_len = 0;
     since_ms = now_ms();
     altcp_recv(pcb, on_recv);
@@ -125,6 +132,7 @@ static void on_find(void *arg, struct udp_pcb *pcb, struct pbuf *p,
         if (reply) {
             memcpy(reply->payload, "KEYPICO!", 8);
             udp_sendto(pcb, reply, addr, port);
+            printf("answered a discovery request from %s\n", ipaddr_ntoa(addr));
             pbuf_free(reply);
         }
     }
@@ -155,10 +163,24 @@ static bool start_server(void) {
     return true;
 }
 
+/* Repeated, because a terminal opened late would miss a one-time message. */
+static void report(void) {
+    static uint32_t last;
+    if (now_ms() - last < 5000) return;
+    last = now_ms();
+    static const char *names[] = {"waiting for the Pi", "waiting for BOOTSEL", "key sent", "failed"};
+    int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
+    if (link != CYW43_LINK_UP)
+        printf("joining Wi-Fi (status %d; -1 failed, -2 network not found, -3 wrong password)\n", link);
+    else
+        printf("%s, IP %s\n", names[state], ip4addr_ntoa(netif_ip4_addr(netif_default)));
+}
+
 static void idle(uint32_t ms) {
     uint32_t end = now_ms() + ms;
     while ((int32_t)(end - now_ms()) > 0) {
         show_led();
+        report();
         cyw43_arch_poll();
         sleep_ms(5);
     }
@@ -178,6 +200,7 @@ int main(void) {
         }
     }
     if (!start_server()) {
+        printf("FAILED: could not start the server\n");
         state = FAILED;
         for (;;) idle(1000);
     }
@@ -192,14 +215,15 @@ int main(void) {
                     altcp_output(client);
                     state = SENT; /* the Pi closes once it has the key */
                     since_ms = now_ms();
+                    printf("button pressed: key sent\n");
                 } else {
-                    fail();
+                    fail("could not send the key");
                 }
             } else if (now_ms() - since_ms > PRESS_TIMEOUT_MS) {
-                fail();
+                fail("no button press in time");
             }
         } else if (client && now_ms() - since_ms > REQUEST_TIMEOUT_MS) {
-            if (state == SENT) drop_client(); else fail();
+            if (state == SENT) drop_client(); else fail("no request from the client");
         }
         was_pressed = pressed;
     }
