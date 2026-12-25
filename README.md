@@ -1,6 +1,6 @@
 <div align="center">
 
-# rp4-ble
+# rpi4-ble
 
 **Text a headless Raspberry Pi 4 from your phone.**<br>
 A small Rust command service that runs only the actions you list.
