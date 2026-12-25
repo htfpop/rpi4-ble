@@ -70,6 +70,19 @@ The Pico logs over its USB cable. With it plugged into the PC, find the port and
     Get-PnpDevice -Class Ports -PresentOnly
     putty -serial COM5 -sercfg 115200,8,n,1,N
 
+## Change the Pico's Wi-Fi over serial
+
+In the serial terminal, no rebuild needed (2.4 GHz networks only, WPA2):
+
+    ssid MyNetwork
+    password          (then type it; it shows as *)
+    save              (hold BOOTSEL while pressing Enter)
+
+`show` prints the network in use, `cancel` drops unsaved changes, and `forget` (with BOOTSEL)
+goes back to what `wifi.conf` had at build time. Saved settings survive flashing a new `.uf2`.
+While a change is unsaved, pressing BOOTSEL does not release the key. This does not change the
+Pi's Wi-Fi, which still comes from `wifi.conf`.
+
 ## LEDs
 
 | Moment | Pi 4 (green) | Pico W |

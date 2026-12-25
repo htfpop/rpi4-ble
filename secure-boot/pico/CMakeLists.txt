@@ -5,10 +5,11 @@ project(keypico C CXX ASM)
 pico_sdk_init()
 
 set(SECRETS_DIR "/keys" CACHE PATH "Folder holding pico_secrets.h")
-add_executable(keypico main.c)
+add_executable(keypico main.c wifi_setup.c)
 target_include_directories(keypico PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${SECRETS_DIR})
 target_link_libraries(keypico
     pico_stdlib
+    hardware_flash
     pico_cyw43_arch_lwip_poll
     pico_lwip_mbedtls
     pico_mbedtls)

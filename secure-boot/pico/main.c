@@ -10,6 +10,8 @@
 
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
+#include "hardware/flash.h"
+#include "hardware/watchdog.h"
 #include "hardware/gpio.h"
 #include "hardware/sync.h"
 #include "hardware/structs/ioqspi.h"
@@ -24,6 +26,7 @@
 #include "mbedtls/x509_crt.h"
 
 #include "pico_secrets.h"
+#include "wifi_setup.h"
 
 #define TLS_PORT 8443
 #define FIND_PORT 8444
@@ -37,6 +40,11 @@ static char request[16];
 static size_t request_len;
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
+
+/* The last flash sector. Dragging a new .uf2 on leaves it alone. */
+#define SAVED_OFFSET (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)
+static struct wifi_setup wifi;
+static uint32_t typed_ms; /* last keystroke */
 
 mbedtls_ms_time_t mbedtls_ms_time(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -54,6 +62,45 @@ static bool __no_inline_not_in_flash_func(bootsel_pressed)(void) {
                     IO_QSPI_GPIO_QSPI_SS_CTRL_OEOVER_BITS);
     restore_interrupts(flags);
     return pressed;
+}
+
+static void load_wifi(void) {
+    const struct wifi_settings *saved = (const void *)(XIP_BASE + SAVED_OFFSET);
+    if (saved->magic == WIFI_MAGIC && memchr(saved->ssid, 0, sizeof(saved->ssid)) &&
+        memchr(saved->password, 0, sizeof(saved->password)))
+        wifi_setup_init(&wifi, saved->ssid, saved->password);
+    else
+        wifi_setup_init(&wifi, WIFI_SSID, WIFI_PASSWORD);
+}
+
+/* NULL erases the saved settings. */
+static void store_wifi(const struct wifi_settings *settings) {
+    static uint8_t page[FLASH_PAGE_SIZE];
+    memset(page, 0xff, sizeof(page));
+    if (settings) memcpy(page, settings, sizeof(*settings));
+    uint32_t flags = save_and_disable_interrupts();
+    flash_range_erase(SAVED_OFFSET, FLASH_SECTOR_SIZE);
+    if (settings) flash_range_program(SAVED_OFFSET, page, sizeof(page));
+    restore_interrupts(flags);
+}
+
+/* Changes need the button held, so software on the PC cannot make them alone. */
+static void read_serial(void) {
+    int c;
+    while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+        typed_ms = now_ms();
+        enum wifi_action action = wifi_setup_key(&wifi, c);
+        if (action == WIFI_NONE) continue;
+        if (!bootsel_pressed()) {
+            printf("not done: hold BOOTSEL while you press Enter\n");
+            continue;
+        }
+        store_wifi(action == WIFI_SAVE ? &wifi.next : NULL);
+        printf("done, restarting. Let go of BOOTSEL.\n");
+        sleep_ms(1000);
+        watchdog_reboot(0, 0, 0);
+        for (;;) {}
+    }
 }
 
 static void show_led(void) {
@@ -167,6 +214,7 @@ static bool start_server(void) {
 static void report(void) {
     static uint32_t last;
     if (now_ms() - last < 5000) return;
+    if (wifi_setup_busy(&wifi) && now_ms() - typed_ms < 60000) return; /* do not talk over typing */
     last = now_ms();
     static const char *names[] = {"waiting for the Pi", "waiting for BOOTSEL", "key sent", "failed"};
     int link = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
@@ -180,6 +228,7 @@ static void idle(uint32_t ms) {
     uint32_t end = now_ms() + ms;
     while ((int32_t)(end - now_ms()) > 0) {
         show_led();
+        read_serial();
         report();
         cyw43_arch_poll();
         sleep_ms(5);
@@ -188,14 +237,15 @@ static void idle(uint32_t ms) {
 
 int main(void) {
     stdio_init_all();
+    load_wifi();
     if (cyw43_arch_init()) return 1;
     cyw43_arch_enable_sta_mode();
-    cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASSWORD, CYW43_AUTH_WPA2_AES_PSK);
+    cyw43_arch_wifi_connect_async(wifi.current.ssid, wifi.current.password, CYW43_AUTH_WPA2_AES_PSK);
     uint32_t tried = now_ms();
     while (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP) {
         idle(100);
         if (now_ms() - tried > 20000) {
-            cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASSWORD, CYW43_AUTH_WPA2_AES_PSK);
+            cyw43_arch_wifi_connect_async(wifi.current.ssid, wifi.current.password, CYW43_AUTH_WPA2_AES_PSK);
             tried = now_ms();
         }
     }
@@ -210,7 +260,7 @@ int main(void) {
         idle(30);
         bool pressed = bootsel_pressed();
         if (state == NEED_PRESS && client) {
-            if (pressed && !was_pressed) {
+            if (pressed && !was_pressed && !wifi_setup_busy(&wifi)) {
                 if (altcp_write(client, PICO_AES_KEY, sizeof(PICO_AES_KEY), TCP_WRITE_FLAG_COPY) == ERR_OK) {
                     altcp_output(client);
                     state = SENT; /* the Pi closes once it has the key */
