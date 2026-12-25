@@ -1,5 +1,7 @@
 # rp4-ble
 
+[![Silent preview of the reel; click for the full video](media/reel-preview.gif)](media/rpi-sizzle-reel.mp4)
+
 A small Rust command service for a headless Raspberry Pi 4, driven by short text messages from a phone.
 
 **[Watch the reel](media/rpi-sizzle-reel.mp4)** (58 seconds). Its secure boot and key server scenes are a concept and are not part of this code.
