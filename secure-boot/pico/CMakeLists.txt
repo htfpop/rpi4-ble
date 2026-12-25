@@ -18,3 +18,8 @@ target_link_libraries(keypico
 pico_enable_stdio_usb(keypico 1)
 pico_enable_stdio_uart(keypico 0)
 pico_add_extra_outputs(keypico)
+
+# gcc 14 at -O3 miscompiles AES-GCM on the RP2040 (its mbedTLS self-test fails),
+# which breaks every TLS connection.
+set_source_files_properties($ENV{PICO_SDK_PATH}/lib/mbedtls/library/gcm.c
+    PROPERTIES COMPILE_OPTIONS "-O1")
