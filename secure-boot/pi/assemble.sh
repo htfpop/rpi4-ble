@@ -35,5 +35,6 @@ rm -rf /out/sdcard && mkdir -p /out/sdcard
 cp -r /opt/boot/start4.elf /opt/boot/fixup4.dat /opt/boot/overlays /out/sdcard/
 cp control.dtb /out/sdcard/bcm2711-rpi-4-b.dtb
 cp /opt/uboot/u-boot.bin loader.itb /out/sdcard/
-printf 'arm_64bit=1\nkernel=u-boot.bin\nenable_uart=0\ndisable_splash=1\n' > /out/sdcard/config.txt
+# U-Boot hangs on a Pi 4 unless the UART is enabled.
+printf 'arm_64bit=1\nkernel=u-boot.bin\nenable_uart=1\ndisable_splash=1\n' > /out/sdcard/config.txt
 du -sh /out/sdcard
