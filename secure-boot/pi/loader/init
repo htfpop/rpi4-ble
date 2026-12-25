@@ -24,6 +24,7 @@ say() {
     save_log
 }
 refuse() {
+    echo "drivers: $(cut -d' ' -f1 /proc/modules | tr '\n' ' ')" >> /run/bootlog
     dmesg | grep -i -e brcmf -e mmc -e kexec | tail -30 >> /run/bootlog
     say "REFUSED: $*"
     killall wpa_supplicant 2>/dev/null
@@ -33,7 +34,7 @@ refuse() {
 }
 
 for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac; do
-    /usr/sbin/modprobe -q $m
+    /usr/sbin/modprobe -q $m || echo "could not load $m" >> /run/bootlog
 done
 echo timer > $LED/trigger
 echo 250 > $LED/delay_on

@@ -28,7 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
  && dpkg -i /tmp/keyring.deb \
  && echo "deb [signed-by=$(dpkg -L raspberrypi-archive-keyring | grep -m1 -E 'raspberrypi-archive-keyring\.(pgp|gpg)$')] https://archive.raspberrypi.com/debian trixie main" > /etc/apt/sources.list.d/raspi.list \
  && apt-get update && apt-get install -y --no-install-recommends \
-    kexec-tools firmware-brcm80211 wpasupplicant busybox-static \
+    kexec-tools firmware-brcm80211 wpasupplicant xz-utils busybox-static \
     kmod wireless-regdb gcc libc6-dev libssl-dev \
  # raspi-firmware's install script wants a real boot partition, so only unpack it.
  && cd /tmp && apt-get download raspi-firmware && dpkg-deb -x raspi-firmware_*.deb /
