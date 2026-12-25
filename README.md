@@ -14,21 +14,21 @@ A small Rust command service that runs only the actions you list.
   <img src="media/reel-preview.gif" alt="Silent preview of the reel; click for the full video" width="100%">
 </a>
 
-**[▶ Watch the full reel](media/rpi-sizzle-reel.mp4)** (58 seconds)<br>
+**[Watch the full reel](media/rpi-sizzle-reel.mp4)** (58 seconds)<br>
 <sub>The secure boot and key server scenes are a concept and are not part of this code.</sub>
 
-[How it works](#-how-it-works) · [Commands](#-commands) · [Build](#-build-and-test) · [Install](#-install-as-a-service) · [Security](#-security)
+[How it works](#how-it-works) · [Commands](#commands) · [Build](#build-and-test) · [Install](#install-as-a-service) · [Security](#security)
 
 </div>
 
 ---
 
-## 🔌 How it works
+## How it works
 
 ```mermaid
 flowchart LR
-    A["📱 Phone"] -- Bluetooth LE --> B["Receiver<br/>(not in this repo)"]
-    B -- "/run/mcu-cmd/sock" --> C["🦀 mcu-cmd"]
+    A["Phone"] -- Bluetooth LE --> B["Receiver<br/>(not in this repo)"]
+    B -- "/run/mcu-cmd/sock" --> C["mcu-cmd"]
     C --> D["GPIO and LED"]
     C --> E["Wi-Fi"]
     C --> F["Status and power"]
@@ -48,7 +48,7 @@ flowchart LR
 > [!NOTE]
 > The Bluetooth receiver that feeds the socket is a separate program and is not part of this repo.
 
-## 💬 Commands
+## Commands
 
 Messages and actions are set in [`commands.conf`](commands.conf). Send `help` to list them.
 
@@ -64,7 +64,7 @@ Messages and actions are set in [`commands.conf`](commands.conf). Send `help` to
 | `cointoss` | `heads` or `tails` |
 | `reboot` · `shutdown` | Restarts or powers off the Pi |
 
-## 📁 Project layout
+## Project layout
 
 | Path | What it is |
 | --- | --- |
@@ -74,7 +74,7 @@ Messages and actions are set in [`commands.conf`](commands.conf). Send `help` to
 | `commands.conf` | Which messages are accepted |
 | `media/` | The reel and its preview |
 
-## 🛠 Build and test
+## Build and test
 
 ```bash
 cargo test
@@ -83,7 +83,7 @@ cargo build --release
 
 The tests never reboot, power off or change the network.
 
-## 🚀 Install as a service
+## Install as a service
 
 **1. Copy the programs and the command list**
 
@@ -136,7 +136,7 @@ exec nmcli --wait 30 device wifi connect "$1" password "$password" ifname wlan0 
 
 </details>
 
-## 🔒 Security
+## Security
 
 > [!WARNING]
 > There is no authentication. Anything that can reach the socket, including anyone who can send through
