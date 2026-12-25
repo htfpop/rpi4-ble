@@ -10,6 +10,7 @@
 
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
+#include "pico/unique_id.h"
 #include "hardware/flash.h"
 #include "hardware/watchdog.h"
 #include "hardware/gpio.h"
@@ -38,6 +39,12 @@ static struct altcp_pcb *client;
 static uint32_t since_ms; /* when the client connected or asked */
 static char request[16];
 static size_t request_len;
+
+/* For the status screen. Nothing here is secret. */
+static unsigned connections, keys_sent, failures;
+static const char *last_failure = "none";
+static char last_peer[48] = "none";
+static bool saved_settings; /* from flash, not built in */
 
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
 
@@ -68,7 +75,7 @@ static void load_wifi(void) {
     const struct wifi_settings *saved = (const void *)(XIP_BASE + SAVED_OFFSET);
     if (saved->magic == WIFI_MAGIC && memchr(saved->ssid, 0, sizeof(saved->ssid)) &&
         memchr(saved->password, 0, sizeof(saved->password)))
-        wifi_setup_init(&wifi, saved->ssid, saved->password);
+        wifi_setup_init(&wifi, saved->ssid, saved->password), saved_settings = true;
     else
         wifi_setup_init(&wifi, WIFI_SSID, WIFI_PASSWORD);
 }
@@ -93,6 +100,42 @@ static const char *status_text(void) {
     else
         snprintf(text, sizeof(text), "%s, IP %s", names[state], ip4addr_ntoa(netif_ip4_addr(netif_default)));
     return text;
+}
+
+static void print_status(void) {
+    uint8_t mac[6] = {0};
+    char id[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];
+    uint32_t up = now_ms() / 1000;
+    bool joined = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP;
+    cyw43_wifi_get_mac(&cyw43_state, CYW43_ITF_STA, mac);
+    pico_get_unique_board_id_string(id, sizeof(id));
+
+    printf("\n---- Network ----\n"
+           "  State        %s\n"
+           "  Wi-Fi name   %s (%s)\n"
+           "  MAC address  %02x:%02x:%02x:%02x:%02x:%02x\n",
+           status_text(), wifi.current.ssid, saved_settings ? "saved on the Pico" : "built in",
+           mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    if (joined) {
+        int32_t rssi;
+        printf("  IP address   %s\n", ip4addr_ntoa(netif_ip4_addr(netif_default)));
+        printf("  Netmask      %s\n", ip4addr_ntoa(netif_ip4_netmask(netif_default)));
+        printf("  Gateway      %s\n", ip4addr_ntoa(netif_ip4_gw(netif_default)));
+        if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) == 0) printf("  Signal       %ld dBm\n", (long)rssi);
+    }
+    printf("---- Key server ----\n"
+           "  Ports        TLS %d, discovery UDP %d\n"
+           "  Connections  %u\n"
+           "  Keys sent    %u\n"
+           "  Failures     %u (last: %s)\n"
+           "  Last client  %s\n"
+           "---- Device ----\n"
+           "  Board ID     %s\n"
+           "  Firmware     built %s %s\n"
+           "  Uptime       %lud %02lu:%02lu:%02lu\n",
+           TLS_PORT, FIND_PORT, connections, keys_sent, failures, last_failure, last_peer, id,
+           __DATE__, __TIME__, (unsigned long)(up / 86400), (unsigned long)(up / 3600 % 24),
+           (unsigned long)(up / 60 % 60), (unsigned long)(up % 60));
 }
 
 static int on_scan(void *env, const cyw43_ev_scan_result_t *result) {
@@ -128,7 +171,11 @@ static void read_serial(void) {
         typed_ms = now_ms();
         enum wifi_action action = wifi_setup_key(&wifi, c);
         if (action == WIFI_SCAN) start_scan();
-        if (action == WIFI_STATUS) printf("%s\nSelect: ", status_text());
+        if (action == WIFI_STATUS) {
+            print_status();
+            printf("Select: ");
+            fflush(stdout);
+        }
         if (action != WIFI_SAVE && action != WIFI_FORGET) continue;
         if (!bootsel_pressed()) {
             printf("Not done: hold BOOTSEL while you press Enter (0 = back): ");
@@ -164,6 +211,8 @@ static void drop_client(void) {
 
 static void fail(const char *why) {
     printf("FAILED: %s\n", why);
+    failures++;
+    last_failure = why;
     state = FAILED;
     drop_client();
 }
@@ -195,6 +244,8 @@ static void on_err(void *arg, err_t err) { /* includes failed handshakes */
     if (state != SENT) {
         state = FAILED;
         printf("FAILED: connection lost or TLS handshake refused (lwIP error %d)\n", err);
+        failures++;
+        last_failure = "connection lost or TLS handshake refused";
     }
 }
 
@@ -203,7 +254,9 @@ static err_t on_accept(void *arg, struct altcp_pcb *pcb, err_t err) {
     if (client) { altcp_abort(pcb); return ERR_ABRT; } /* one at a time */
     client = pcb;
     state = WAITING;
-    printf("connection from %s\n", ipaddr_ntoa(altcp_get_ip(pcb, 0)));
+    snprintf(last_peer, sizeof(last_peer), "%s", ipaddr_ntoa(altcp_get_ip(pcb, 0)));
+    connections++;
+    printf("connection from %s\n", last_peer);
     request_len = 0;
     since_ms = now_ms();
     altcp_recv(pcb, on_recv);
@@ -300,6 +353,7 @@ int main(void) {
                 if (altcp_write(client, PICO_AES_KEY, sizeof(PICO_AES_KEY), TCP_WRITE_FLAG_COPY) == ERR_OK) {
                     altcp_output(client);
                     state = SENT; /* the Pi closes once it has the key */
+                    keys_sent++;
                     since_ms = now_ms();
                     printf("button pressed: key sent\n");
                 } else {

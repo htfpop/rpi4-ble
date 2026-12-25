@@ -12,7 +12,7 @@ static void menu(const struct wifi_setup *s) {
            "  3) Change the password\n"
            "  4) Save and restart\n"
            "  5) Forget saved settings\n"
-           "  6) Show status\n"
+           "  6) Network status and device info\n"
            "  0) Cancel changes\n"
            "Select: ",
            s->next.ssid, s->changed ? "  (not saved yet)" : "");

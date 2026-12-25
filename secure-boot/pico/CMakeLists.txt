@@ -10,6 +10,7 @@ target_include_directories(keypico PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${SECRETS_D
 target_link_libraries(keypico
     pico_stdlib
     hardware_flash
+    pico_unique_id
     pico_cyw43_arch_lwip_poll
     pico_lwip_mbedtls
     pico_mbedtls)
