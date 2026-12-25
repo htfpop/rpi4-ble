@@ -1,0 +1,15 @@
+[Unit]
+Description=Run configured commands sent from the phone
+
+[Service]
+User=YOURUSER
+SupplementaryGroups=gpio
+RuntimeDirectory=mcu-cmd
+# Let the gpio group drive the onboard green LED, which is root-only by default.
+ExecStartPre=+/bin/sh -c 'cd /sys/class/leds/ACT && chgrp gpio brightness trigger && chmod g+w brightness trigger'
+ExecStart=/usr/local/bin/mcu-cmd
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

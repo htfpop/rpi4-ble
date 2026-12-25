@@ -3,7 +3,7 @@
 # rpi4-ble
 
 **Text a headless Raspberry Pi 4 from your phone.**<br>
-A small Rust command service that runs only the actions you list.
+A Bluetooth receiver and a Rust command service that runs only the actions you list.
 
 ![Rust](https://img.shields.io/badge/Rust-2021-DEA584?style=for-the-badge&logo=rust&logoColor=white)
 ![Raspberry Pi 4](https://img.shields.io/badge/Raspberry%20Pi-4-C51A4A?style=for-the-badge&logo=raspberrypi&logoColor=white)
@@ -17,7 +17,7 @@ A small Rust command service that runs only the actions you list.
 **[Watch the full reel](media/rpi-sizzle-reel.mp4)** (58 seconds)<br>
 <sub>The secure boot and key server scenes are a concept and are not part of this code.</sub>
 
-[How it works](#how-it-works) · [Commands](#commands) · [Build](#build-and-test) · [Install](#install-as-a-service) · [Security](#security)
+[How it works](#how-it-works) · [Commands](#commands) · [Build](#build-and-test) · [Install](#install-as-a-service) · [Connect](#connect-from-your-phone) · [Security](#security)
 
 </div>
 
@@ -27,14 +27,14 @@ A small Rust command service that runs only the actions you list.
 
 ```mermaid
 flowchart LR
-    A["Phone"] -- Bluetooth LE --> B["Receiver<br/>(not in this repo)"]
+    A["Phone"] -- Bluetooth LE --> B["ble-messages<br/>(Python)"]
     B -- "/run/mcu-cmd/sock" --> C["mcu-cmd"]
     C --> D["GPIO and LED"]
     C --> E["Wi-Fi"]
     C --> F["Status and power"]
     C --> G["speedtest"]
     classDef phone fill:#0082FC,stroke:#0057A8,color:#ffffff
-    classDef ext fill:#6E7781,stroke:#424A53,color:#ffffff,stroke-dasharray:4 3
+    classDef ext fill:#3776AB,stroke:#27537A,color:#ffffff
     classDef core fill:#C51A4A,stroke:#8A1033,color:#ffffff
     classDef out fill:#2DA44E,stroke:#1A7F37,color:#ffffff
     class A phone
@@ -43,10 +43,7 @@ flowchart LR
     class D,E,F,G out
 ```
 
-`mcu-cmd` reads one message per line from a local socket and sends back a one-line reply.
-
-> [!NOTE]
-> The Bluetooth receiver that feeds the socket is a separate program and is not part of this repo.
+`ble-messages.py` passes each message to `mcu-cmd` through a local socket, and sends the one-line reply back to the phone.
 
 ## Commands
 
@@ -68,10 +65,13 @@ Messages and actions are set in [`commands.conf`](commands.conf). Send `help` to
 
 | Path | What it is |
 | --- | --- |
+| `ble-messages.py` | The Bluetooth receiver (Nordic UART Service) |
 | `src/main.rs` | The `mcu-cmd` service and its actions |
 | `src/wifi.rs` | The two-message Wi-Fi change |
 | `src/speed.rs` · `src/bin/speedtest.rs` | The `speedtest` program |
 | `commands.conf` | Which messages are accepted |
+| `install.sh` · `*.service` | Setup and the two systemd services |
+| `mcu-wifi-connect` | Root helper that changes Wi-Fi without logging the password |
 | `media/` | The reel and its preview |
 
 ## Build and test
@@ -85,59 +85,35 @@ The tests never reboot, power off or change the network.
 
 ## Install as a service
 
-**1. Copy the programs and the command list**
+Needs Raspberry Pi OS (Trixie), Rust from [rustup](https://rustup.rs) and `sudo`. On the Pi:
 
 ```bash
-sudo install -m 755 target/release/mcu-cmd target/release/speedtest /usr/local/bin/
-mkdir -p ~/.config/mcu-cmd && cp commands.conf ~/.config/mcu-cmd/
+git clone https://github.com/htfpop/rpi4-ble.git
+cd rpi4-ble
+bash install.sh
 ```
 
-**2. Create `/etc/systemd/system/mcu-cmd.service`**, replacing `YOURUSER`
+`install.sh` installs the Bluetooth packages, runs the tests, builds both programs and sets up two services
+that start at every boot:
 
-```ini
-[Unit]
-Description=Run configured commands sent from the phone
+| Service | What it runs |
+| --- | --- |
+| [`ble-messages`](ble-messages.service) | The Bluetooth receiver, advertised as `ckl_rpi` |
+| [`mcu-cmd`](mcu-cmd.service) | The Rust command service |
 
-[Service]
-User=YOURUSER
-SupplementaryGroups=gpio
-RuntimeDirectory=mcu-cmd
-ExecStartPre=+/bin/sh -c 'cd /sys/class/leds/ACT && chgrp gpio brightness trigger && chmod g+w brightness trigger'
-ExecStart=/usr/local/bin/mcu-cmd
-Restart=always
-RestartSec=3
+It keeps an existing `~/.config/mcu-cmd/commands.conf`. `reboot`, `shutdown` and the Wi-Fi commands need
+passwordless `sudo` for your user.
 
-[Install]
-WantedBy=multi-user.target
-```
+## Connect from your phone
 
-**3. Start it now and at every boot**
+In a BLE terminal app such as nRF Connect, connect to `ckl_rpi`, turn on notifications for the
+Nordic UART TX characteristic (`6e400003-...`) and write messages to RX (`6e400002-...`).
 
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now mcu-cmd
-```
-
-<details>
-<summary><b>Extra setup for reboot, shutdown and Wi-Fi changes</b></summary>
-
-<br>
-
-These commands need passwordless `sudo` for the service user. Changing Wi-Fi also needs this root-owned
-script at `/usr/local/sbin/mcu-wifi-connect` (mode 755). It takes the password on stdin so that `sudo`
-does not write it to the system log.
-
-```sh
-#!/bin/sh
-set -eu
-IFS= read -r password
-exec nmcli --wait 30 device wifi connect "$1" password "$password" ifname wlan0 name "$2"
-```
-
-</details>
+Messages are logged to `~/ble-messages.log`, with Wi-Fi passwords hidden.
 
 ## Security
 
 > [!WARNING]
-> There is no authentication. Anything that can reach the socket, including anyone who can send through
-> your receiver, can run every listed command. Remove the ones you don't want from `commands.conf`.
+> There is no pairing, encryption or password. Anyone within Bluetooth range can run every listed command,
+> including `reboot`, `shutdown` and changing the Wi-Fi network. Remove the ones you don't want from
+> `commands.conf`.

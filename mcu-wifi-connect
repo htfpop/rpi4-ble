@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run with sudo by mcu-cmd. The password comes on stdin, so sudo does not log it.
+# usage: mcu-wifi-connect NETWORK PROFILE
+set -eu
+IFS= read -r password
+exec nmcli --wait 30 device wifi connect "$1" password "$password" ifname wlan0 name "$2"

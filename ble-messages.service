@@ -1,0 +1,15 @@
+[Unit]
+Description=Receive Bluetooth messages as ckl_rpi
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+User=YOURUSER
+SupplementaryGroups=bluetooth
+ExecStartPre=+/usr/sbin/rfkill unblock bluetooth
+ExecStart=/usr/bin/python3 /usr/local/bin/ble-messages.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
