@@ -10,8 +10,21 @@ mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs -o mode=0700 tmpfs /run
 
 led() { echo none > $LED/trigger; echo "$1" > $LED/brightness; }
-say() { echo "secure boot: $*" > /dev/console; }
+# Progress also goes to bootlog.txt on the boot drive, to read on a PC. No secrets.
+found=
+save_log() {
+    [ -n "$found" ] && grep -q ' /boot ' /proc/mounts || return 0
+    mount -o remount,rw /boot && cp /run/bootlog /boot/bootlog.txt
+    sync
+    mount -o remount,ro /boot
+}
+say() {
+    echo "secure boot: $*" > /dev/console
+    echo "$(cut -d' ' -f1 /proc/uptime)s $*" >> /run/bootlog
+    save_log
+}
 refuse() {
+    dmesg | grep -i -e brcmf -e mmc -e kexec | tail -30 >> /run/bootlog
     say "REFUSED: $*"
     killall wpa_supplicant 2>/dev/null
     ip link set wlan0 down 2>/dev/null
@@ -26,7 +39,6 @@ echo timer > $LED/trigger
 echo 250 > $LED/delay_on
 echo 250 > $LED/delay_off
 
-found=
 for try in $(seq 20); do
     for dev in /dev/mmcblk0p1 /dev/mmcblk1p1; do
         mount -t vfat -o ro $dev /boot 2>/dev/null && found=1 && break 2
@@ -34,15 +46,26 @@ for try in $(seq 20); do
     sleep 1
 done
 [ -n "$found" ] || refuse "no boot partition"
+say "loader started, boot drive found"
 [ -f /boot/payload.sbb ] || refuse "payload.sbb is missing"
 
 for try in $(seq 20); do [ -e /sys/class/net/wlan0 ] && break; sleep 1; done
 [ -e /sys/class/net/wlan0 ] || refuse "no Wi-Fi interface"
+say "Wi-Fi interface is up, joining"
 wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf >/dev/null || refuse "Wi-Fi setup failed"
-udhcpc -i wlan0 -n -q -t 20 -T 3 -s /etc/udhcpc.sh >/dev/null || refuse "no network"
+udhcpc -i wlan0 -n -q -t 20 -T 3 -s /etc/udhcpc.sh >/dev/null || {
+    [ "$(cat /sys/class/net/wlan0/carrier 2>/dev/null)" = 1 ] &&
+        refuse "joined the Wi-Fi but got no address"
+    refuse "could not join $(grep 'ssid=' /etc/wpa_supplicant.conf | tr -d ' ') (check the name and password)"
+}
 
+say "joined, $(ip -4 -o addr show wlan0 | tr -s ' ' | cut -d' ' -f4)"
 say "asking the Pico for the key: press its BOOTSEL button"
-result=$(sbloader /boot/payload.sbb /run/payload) || refuse "payload not opened"
+result=$(sbloader /boot/payload.sbb /run/payload 2>/run/sberr) || {
+    cat /run/sberr >> /run/bootlog
+    refuse "payload not opened"
+}
+say "payload opened, starting it"
 umount /boot
 led 1
 

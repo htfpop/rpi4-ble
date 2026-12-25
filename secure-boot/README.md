@@ -32,15 +32,16 @@ partition stays as it is.
 
 1. Run `build-firmware.bat` and flash the Pico (see First time).
 2. Shut the Pi down and put its card in the PC. If Windows offers to format a drive, say no.
-3. Copy **everything** on the card's boot drive (shown here as `E:`) to a backup folder.
-4. From this folder:
+3. From this folder, with your card's drive letter:
 
-       build-bundle.bat E:\kernel8.img --type kernel --cmdline-file E:\cmdline.txt -o E:\payload.sbb
+       install-card.bat E:
 
-5. Copy everything inside `%USERPROFILE%\.pi-secure-boot\out\sdcard` onto `E:`, replacing files.
-6. Eject, boot the Pi, and press BOOTSEL when the Pico double-blinks.
+   It backs up the boot drive to `%USERPROFILE%\.pi-secure-boot\card-backup`, encrypts the
+   card's own kernel and copies the secure boot files on.
+4. Eject, boot the Pi, and press BOOTSEL when the Pico double-blinks.
 
-To go back, copy your backup onto `E:` again.
+To go back: `restore-card.bat E:`. If the Pi does not start, `bootlog.txt` on the boot drive
+says how far it got. No `bootlog.txt` but a `uboot-ran.txt` means it stopped before the loader.
 
 - **Hold Pi updates.** An update to the kernel or firmware overwrites the signed `.dtb`, and the
   Pi then refuses to boot. On the Pi: `sudo apt-mark hold raspi-firmware linux-image-rpi-v8`.
