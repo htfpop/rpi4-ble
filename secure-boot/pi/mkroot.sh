@@ -30,7 +30,7 @@ chmod 755 $R/init $R/etc/udhcpc.sh
 
 M=/usr/lib/modules/$KVER
 mkdir -p $R$M
-for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac brcmfmac_wcc; do
+for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac brcmfmac_cyw brcmfmac_wcc brcmfmac_bca; do
     modprobe -S "$KVER" --show-depends "$m" | awk '/^insmod/{print $2}'
 done | sort -u | while read -r ko; do cp --parents "$ko" $R; done
 # Unpacked here: modprobe needs a library the image does not carry to read .xz.
@@ -39,6 +39,11 @@ cp $M/modules.builtin $M/modules.order $R$M/
 cp $M/modules.builtin.modinfo $R$M/ 2>/dev/null || true
 depmod -b $R/usr "$KVER"
 grep -q "brcmfmac\.ko:" $R$M/modules.dep
+# The Pi 4's chip is Cypress: without its vendor module the driver gives up.
+grep -q "brcmfmac-cyw\.ko:" $R$M/modules.dep
+# The same driver options Raspberry Pi OS sets.
+mkdir -p $R/etc/modprobe.d
+echo "options brcmfmac roamoff=1 feature_disable=0x282000" > $R/etc/modprobe.d/brcmfmac.conf
 
 for f in /usr/lib/firmware/brcm/brcmfmac43455-sdio*; do
     [ -e "$f" ] && cp -L "$f" $R/usr/lib/firmware/brcm/
