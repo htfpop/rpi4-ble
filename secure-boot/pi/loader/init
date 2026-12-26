@@ -21,6 +21,7 @@ add_extras() {
         mkdir -p $units/multi-user.target.wants
         cp /usr/share/extras/*.service $units/ &&
             cp /usr/share/extras/zz-tvmirror.sh /run/root/etc/profile.d/ &&
+            cp /usr/share/extras/secureboot-wifi.sh /run/root/etc/ &&
             ln -sf ../tvmirror.service ../secureboot-netdiag.service $units/multi-user.target.wants/ &&
             say "TV mirror installed: SSH sessions will show on the TV"
     else
@@ -121,6 +122,7 @@ case "$result" in
         /usr/sbin/modprobe -r brcmfmac_cyw brcmfmac_wcc brcmfmac 2>/dev/null
         if [ "$host" != "$wifi" ] && echo "${host##*/}" > "$host/driver/unbind"; then
             say "Wi-Fi chip switched off (${host##*/})"
+            sleep 2
         else
             say "could not switch off the Wi-Fi chip"
         fi

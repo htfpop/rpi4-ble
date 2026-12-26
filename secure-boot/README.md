@@ -46,10 +46,11 @@ says how far it got. No `bootlog.txt` but a `uboot-ran.txt` means it stopped bef
 ### SSH sessions on the TV (optional)
 
 Create an empty file named `tvmirror.on` on the boot drive. Before starting your kernel, the
-loader then adds three files to your Raspberry Pi OS: `tvmirror.service`, `zz-tvmirror.sh`
-(in `/etc/profile.d`) and `secureboot-netdiag.service`. Every interactive SSH session is then
+loader then adds four files to your Raspberry Pi OS: `tvmirror.service`, `zz-tvmirror.sh`
+(in `/etc/profile.d`), `secureboot-netdiag.service` and `/etc/secureboot-wifi.sh`, which restarts
+the Wi-Fi chip if it did not come up. Every interactive SSH session is then
 copied to the TV, and `netdiag.txt` on the boot drive records the network state a minute after
-each boot. To remove it, delete `tvmirror.on` and those three files (and the two links in
+each boot. To remove it, delete `tvmirror.on` and those four files (and the two links in
 `multi-user.target.wants`).
 
 - **Hold Pi updates.** An update to the kernel or firmware overwrites the signed `.dtb`, and the
