@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">How a phone message becomes an action on the Pi</title>
+<desc id="d">A phone sends a message over Bluetooth LE using the Nordic UART service. On the Raspberry Pi, ble-messages (Python) passes it over the local socket /run/mcu-cmd/sock to mcu-cmd (Rust). The allowlist, commands.conf, is the gate: only listed messages run an action (GPIO and LED, Wi-Fi, status, power or speed test). The reply goes back to the phone.</desc>
+<rect x="0" y="0" width="1200" height="760" rx="20" fill="#0B0D10"/>
+<text x="48" y="72" font-size="32" font-weight="600" fill="#ECECE8" text-anchor="start">How a message becomes an action</text>
+<rect x="370" y="112" width="782" height="600" rx="16" fill="none" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="400" y="152" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">Raspberry Pi 4</text>
+<rect x="48" y="180" width="176" height="104" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="136" y="227" font-size="24" font-weight="600" fill="#ECECE8" text-anchor="middle">Phone</text>
+<text x="136" y="257" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">BLE UART app</text>
+<rect x="400" y="180" width="210" height="104" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="505" y="227" font-size="24" font-weight="600" fill="#ECECE8" text-anchor="middle">ble-messages</text>
+<text x="505" y="257" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Python</text>
+<rect x="872" y="180" width="250" height="104" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="997" y="227" font-size="24" font-weight="600" fill="#ECECE8" text-anchor="middle">mcu-cmd</text>
+<text x="997" y="257" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Rust</text>
+<line x1="224" y1="220" x2="388" y2="220" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="400,220 388,226 388,214" fill="#ECECE8"/>
+<line x1="400" y1="244" x2="236" y2="244" stroke="#8B929A" stroke-width="2"/>
+<polygon points="224,244 236,238 236,250" fill="#8B929A"/>
+<text x="297" y="204" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="middle">Bluetooth LE</text>
+<text x="297" y="272" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Nordic UART</text>
+<line x1="610" y1="220" x2="860" y2="220" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="872,220 860,226 860,214" fill="#ECECE8"/>
+<line x1="872" y1="244" x2="622" y2="244" stroke="#8B929A" stroke-width="2"/>
+<polygon points="610,244 622,238 622,250" fill="#8B929A"/>
+<text x="741" y="204" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="middle">/run/mcu-cmd/sock</text>
+<text x="741" y="272" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">local socket</text>
+<line x1="997" y1="284" x2="997" y2="340" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="997,352 1003,340 991,340" fill="#ECECE8"/>
+<rect x="400" y="352" width="722" height="120" rx="12" fill="#12151A" stroke="#D3202F" stroke-width="2.5"/>
+<text x="428" y="402" font-size="26" font-weight="600" fill="#ECECE8" text-anchor="start">Allowlist: commands.conf</text>
+<text x="428" y="438" font-size="19" font-weight="400" fill="#8B929A" text-anchor="start">Only a listed message runs. Anything else gets “unknown command”.</text>
+<line x1="761" y1="472" x2="761" y2="520" stroke="#ECECE8" stroke-width="2"/>
+<line x1="465" y1="520" x2="1057" y2="520" stroke="#ECECE8" stroke-width="2"/>
+<text x="777" y="502" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">listed</text>
+<line x1="466" y1="520" x2="466" y2="548" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="466,560 472,548 460,548" fill="#ECECE8"/>
+<rect x="400" y="560" width="132" height="112" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="466" y="610" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">GPIO, LED</text>
+<text x="466" y="642" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">“led on”</text>
+<line x1="613.5" y1="520" x2="613.5" y2="548" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="613.5,560 619.5,548 607.5,548" fill="#ECECE8"/>
+<rect x="547.5" y="560" width="132" height="112" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="613.5" y="610" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">Wi-Fi</text>
+<text x="613.5" y="642" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">“wifi join”</text>
+<line x1="761" y1="520" x2="761" y2="548" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="761,560 767,548 755,548" fill="#ECECE8"/>
+<rect x="695" y="560" width="132" height="112" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="761" y="610" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">Status</text>
+<text x="761" y="642" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">“status”</text>
+<line x1="908.5" y1="520" x2="908.5" y2="548" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="908.5,560 914.5,548 902.5,548" fill="#ECECE8"/>
+<rect x="842.5" y="560" width="132" height="112" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="908.5" y="610" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">Power</text>
+<text x="908.5" y="642" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">“reboot”</text>
+<line x1="1056" y1="520" x2="1056" y2="548" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="1056,560 1062,548 1050,548" fill="#ECECE8"/>
+<rect x="990" y="560" width="132" height="112" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="1056" y="610" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">Speed test</text>
+<text x="1056" y="642" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">“speedtest”</text>
+<line x1="48" y1="336" x2="80" y2="336" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="92,336 80,342 80,330" fill="#ECECE8"/>
+<text x="106" y="342" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">message</text>
+<line x1="92" y1="368" x2="60" y2="368" stroke="#8B929A" stroke-width="2"/>
+<polygon points="48,368 60,362 60,374" fill="#8B929A"/>
+<text x="106" y="374" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">reply</text>
+<text x="48" y="546" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">There is no pairing or</text>
+<text x="48" y="573" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">password: anyone in Bluetooth</text>
+<text x="48" y="600" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">range can send a message.</text>
+<text x="48" y="627" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">The allowlist limits what a</text>
+<text x="48" y="654" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">message can do, not who</text>
+<text x="48" y="681" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">sends it.</text>
+</svg>

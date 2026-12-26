@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1010" width="1200" height="1010" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">How the Pico W releases the key</title>
+<desc id="d">Sequence between the Pi 4, the Pico W and a person. The Pi has already checked the payload signature. It broadcasts KEYPICO? on UDP port 8444 and the Pico answers KEYPICO!. They connect with mutual TLS on port 8443, each checking the other against a pinned certificate. The Pi sends GET KEY. The Pico double-blinks its LED and both boards wait with no time limit. A person presses BOOTSEL. The Pico sends the 32-byte AES key inside TLS, and the Pi decrypts the payload in memory.</desc>
+<rect x="0" y="0" width="1200" height="1010" rx="20" fill="#0B0D10"/>
+<text x="48" y="72" font-size="32" font-weight="600" fill="#ECECE8" text-anchor="start">How the Pico W releases the key</text>
+<line x1="160" y1="172" x2="160" y2="962" stroke="#2A2F36" stroke-width="2"/>
+<rect x="70" y="108" width="180" height="64" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="160" y="149" font-size="24" font-weight="600" fill="#ECECE8" text-anchor="middle">Pi 4</text>
+<line x1="700" y1="172" x2="700" y2="962" stroke="#2A2F36" stroke-width="2"/>
+<rect x="610" y="108" width="180" height="64" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="700" y="149" font-size="24" font-weight="600" fill="#ECECE8" text-anchor="middle">Pico W</text>
+<line x1="1050" y1="172" x2="1050" y2="962" stroke="#2A2F36" stroke-width="2"/>
+<rect x="960" y="108" width="180" height="64" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="1050" y="149" font-size="24" font-weight="600" fill="#ECECE8" text-anchor="middle">Person</text>
+<text x="178" y="212" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">Payload signature already checked</text>
+<circle cx="160" cy="206" r="5" fill="#8B929A"/>
+<text x="430" y="262" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">“KEYPICO?”</text>
+<line x1="160" y1="276" x2="688" y2="276" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="700,276 688,282 688,270" fill="#ECECE8"/>
+<text x="430" y="304" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Broadcast on UDP 8444: is a key server here?</text>
+<text x="430" y="348" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">“KEYPICO!”</text>
+<line x1="700" y1="362" x2="172" y2="362" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="160,362 172,356 172,368" fill="#ECECE8"/>
+<text x="430" y="390" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Gives an address only. It is not trusted yet.</text>
+<rect x="160" y="420" width="540" height="474" rx="0" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<line x1="160" y1="420" x2="160" y2="894" stroke="#ECECE8" stroke-width="2"/>
+<line x1="700" y1="420" x2="700" y2="894" stroke="#ECECE8" stroke-width="2"/>
+<text x="178" y="449" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">TLS 1.2, port 8443</text>
+<text x="430" y="492" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">Mutual TLS handshake</text>
+<line x1="172" y1="506" x2="688" y2="506" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="700,506 688,512 688,500" fill="#ECECE8"/>
+<polygon points="160,506 172,500 172,512" fill="#ECECE8"/>
+<path d="M202.692 528 l5 6 l10 -12" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="534" font-size="18" font-weight="400" fill="#3DDC84" text-anchor="middle">Each side matches the other’s pinned certificate</text>
+<text x="430" y="592" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">“GET KEY”</text>
+<line x1="160" y1="606" x2="688" y2="606" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="700,606 688,612 688,600" fill="#ECECE8"/>
+<text x="875" y="660" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">LED double-blinks</text>
+<line x1="700" y1="674" x2="1038" y2="674" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="1050,674 1038,680 1038,668" fill="#ECECE8"/>
+<text x="875" y="702" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Waiting for a press</text>
+<circle cx="700" cy="674" r="5" fill="#ECECE8"/>
+<text x="430" y="700" font-size="21" font-weight="400" fill="#ECECE8" text-anchor="middle">Both boards wait, with no time limit</text>
+<line x1="220" y1="724" x2="640" y2="724" stroke="#8B929A" stroke-width="2" stroke-dasharray="2 8"/>
+<text x="875" y="764" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">Presses BOOTSEL</text>
+<line x1="1050" y1="778" x2="712" y2="778" stroke="#D3202F" stroke-width="2.5"/>
+<polygon points="700,778 712,772 712,784" fill="#D3202F"/>
+<text x="875" y="806" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Nothing is sent without this</text>
+<text x="430" y="832" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="middle">AES key, 32 bytes</text>
+<line x1="700" y1="846" x2="172" y2="846" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="160,846 172,840 172,852" fill="#ECECE8"/>
+<text x="430" y="874" font-size="18" font-weight="400" fill="#8B929A" text-anchor="middle">Sent inside the TLS connection</text>
+<circle cx="160" cy="936" r="5" fill="#ECECE8"/>
+<text x="178" y="942" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="start">Decrypts the payload in memory</text>
+<text x="718" y="942" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">LED stays on</text>
+<circle cx="700" cy="936" r="5" fill="#8B929A"/>
+</svg>

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title id="t">Secure boot, stage by stage</title>
+<desc id="d">Five stages from left to right. U-Boot, which is itself not checked because no fuses are burned, checks the RSA-4096 signature on the loader image. The loader joins Wi-Fi, then checks the RSA-4096 signature on payload.sbb. The Pi and the Pico W connect with mutual TLS, a person presses BOOTSEL and the Pico sends the AES key. The payload is decrypted in memory with AES-256-GCM. kexec then starts the normal Raspberry Pi OS kernel. The system partition is not checked.</desc>
+<rect x="0" y="0" width="1200" height="600" rx="20" fill="#0B0D10"/>
+<text x="48" y="72" font-size="32" font-weight="600" fill="#ECECE8" text-anchor="start">Secure boot, stage by stage</text>
+<text x="48" y="108" font-size="20" font-weight="400" fill="#8B929A" text-anchor="start">After U-Boot, every stage is checked. A failed check stops the boot.</text>
+<rect x="48" y="156" width="196.8" height="262" rx="12" fill="#12151A" stroke="#D3202F" stroke-width="2.5" stroke-dasharray="8 6"/>
+<text x="62" y="194" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">1</text>
+<text x="62" y="232" font-size="25" font-weight="600" fill="#ECECE8" text-anchor="start">U-Boot</text>
+<text x="62" y="270" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">Checks the</text>
+<text x="62" y="297" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">RSA-4096 signature</text>
+<text x="62" y="324" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">on the loader image</text>
+<line x1="244.8" y1="287" x2="262.8" y2="287" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="274.8,287 262.8,293 262.8,281" fill="#ECECE8"/>
+<line x1="62" y1="418" x2="62" y2="444" stroke="#D3202F" stroke-width="2"/>
+<path d="M63 454 l12 12 m0 -12 l-12 12" fill="none" stroke="#D3202F" stroke-width="3" stroke-linecap="round"/>
+<text x="88" y="466" font-size="21" font-weight="600" fill="#ECECE8" text-anchor="start">Not checked</text>
+<text x="62" y="500" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">No fuses burned:</text>
+<text x="62" y="526" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">U-Boot itself is</text>
+<text x="62" y="552" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">not verified</text>
+<rect x="274.8" y="156" width="196.8" height="262" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="288.8" y="194" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">2</text>
+<text x="288.8" y="232" font-size="25" font-weight="600" fill="#ECECE8" text-anchor="start">Loader</text>
+<text x="288.8" y="270" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">Joins Wi-Fi, then</text>
+<text x="288.8" y="297" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">checks the</text>
+<text x="288.8" y="324" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">RSA-4096 signature</text>
+<text x="288.8" y="351" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">on payload.sbb</text>
+<line x1="471.6" y1="287" x2="489.6" y2="287" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="501.6,287 489.6,293 489.6,281" fill="#ECECE8"/>
+<line x1="288.8" y1="418" x2="288.8" y2="444" stroke="#2A2F36" stroke-width="2"/>
+<path d="M288.8 460 l5 6 l10 -12" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="314.8" y="466" font-size="21" font-weight="600" fill="#3DDC84" text-anchor="start">Verified</text>
+<text x="288.8" y="500" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">Signature checked</text>
+<text x="288.8" y="526" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">by U-Boot</text>
+<rect x="501.6" y="156" width="196.8" height="262" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="515.6" y="194" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">3</text>
+<text x="515.6" y="232" font-size="25" font-weight="600" fill="#ECECE8" text-anchor="start">Key release</text>
+<text x="515.6" y="270" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">Mutual TLS with</text>
+<text x="515.6" y="297" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">the Pico W. Then</text>
+<text x="515.6" y="324" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">a person presses</text>
+<text x="515.6" y="351" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">BOOTSEL and the</text>
+<text x="515.6" y="378" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">Pico sends the key</text>
+<line x1="698.4" y1="287" x2="716.4" y2="287" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="728.4,287 716.4,293 716.4,281" fill="#ECECE8"/>
+<line x1="515.6" y1="418" x2="515.6" y2="444" stroke="#2A2F36" stroke-width="2"/>
+<path d="M515.6 460 l5 6 l10 -12" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="541.6" y="466" font-size="21" font-weight="600" fill="#3DDC84" text-anchor="start">Verified</text>
+<text x="515.6" y="500" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">Each side pins</text>
+<text x="515.6" y="526" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">the other’s</text>
+<text x="515.6" y="552" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">certificate</text>
+<rect x="728.4" y="156" width="196.8" height="262" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="742.4" y="194" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">4</text>
+<text x="742.4" y="232" font-size="25" font-weight="600" fill="#ECECE8" text-anchor="start">Decrypt</text>
+<text x="742.4" y="270" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">Opens payload.sbb</text>
+<text x="742.4" y="297" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">with AES-256-GCM,</text>
+<text x="742.4" y="324" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">in memory</text>
+<line x1="925.2" y1="287" x2="943.2" y2="287" stroke="#ECECE8" stroke-width="2"/>
+<polygon points="955.2,287 943.2,293 943.2,281" fill="#ECECE8"/>
+<line x1="742.4" y1="418" x2="742.4" y2="444" stroke="#2A2F36" stroke-width="2"/>
+<path d="M742.4 460 l5 6 l10 -12" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="768.4" y="466" font-size="21" font-weight="600" fill="#3DDC84" text-anchor="start">Verified</text>
+<text x="742.4" y="500" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">Signature before the</text>
+<text x="742.4" y="526" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">key, GCM tag after</text>
+<rect x="955.2" y="156" width="196.8" height="262" rx="12" fill="#12151A" stroke="#2A2F36" stroke-width="1.5"/>
+<text x="969.2" y="194" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">5</text>
+<text x="969.2" y="232" font-size="25" font-weight="600" fill="#ECECE8" text-anchor="start">Kernel</text>
+<text x="969.2" y="270" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">kexec starts the</text>
+<text x="969.2" y="297" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">normal Raspberry</text>
+<text x="969.2" y="324" font-size="18" font-weight="400" fill="#ECECE8" text-anchor="start">Pi OS kernel</text>
+<line x1="969.2" y1="418" x2="969.2" y2="444" stroke="#2A2F36" stroke-width="2"/>
+<path d="M969.2 460 l5 6 l10 -12" fill="none" stroke="#3DDC84" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="995.2" y="466" font-size="21" font-weight="600" fill="#3DDC84" text-anchor="start">Verified</text>
+<text x="969.2" y="500" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">Kernel only: the</text>
+<text x="969.2" y="526" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">system partition</text>
+<text x="969.2" y="552" font-size="18" font-weight="400" fill="#8B929A" text-anchor="start">is not checked</text>
+</svg>
