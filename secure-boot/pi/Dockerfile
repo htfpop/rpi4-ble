@@ -37,7 +37,7 @@ RUN mkdir -p /usr/lib/modules && cp -r /opt/kernel/root/lib/modules/. /usr/lib/m
 COPY loader /tmp/loader
 COPY mkroot.sh /tmp/
 RUN gcc -O2 -Wall -Wextra -o /tmp/sbloader /tmp/loader/sbloader.c -lssl -lcrypto \
- && gcc -O2 -Wall -Wextra -o /tmp/wlreset /tmp/loader/wlreset.c && bash /tmp/mkroot.sh
+ && gcc -O2 -Wall -Wextra -static -o /tmp/wlreset /tmp/loader/wlreset.c && bash /tmp/mkroot.sh
 
 # Stage 2: U-Boot, cross-compiled, then everything needed to sign.
 FROM debian:trixie

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Everything the Wi-Fi chip needs, one fact per line, so two moments can be
+# compared. Run by the loader while Wi-Fi works, and again by the next kernel.
+# Pass "regs" only while a driver holds the controller: it may be unclocked otherwise.
+clk=/sys/kernel/debug/clk
+reg() { printf '%-34s %s\n' "$1" "$(devmem "$2" 32 2>/dev/null || echo unreadable)"; }
+fact() { printf '%-34s %s\n' "$1" "$2"; }
+
+fact "WL_ON (chip power)" "$(wlreset get 2>&1)"
+reg "pin functions 30-39" 0xfe20000c
+reg "pin functions 40-49" 0xfe200010
+reg "pin pulls 32-47" 0xfe2000ec
+reg "SDIO clock control" 0xfe1011c0
+reg "SDIO clock divider" 0xfe1011c4
+reg "32 kHz clock control (GP2)" 0xfe101080
+reg "32 kHz clock divider (GP2)" 0xfe101084
+for c in emmc gp2 vpu; do
+    [ -d $clk/$c ] && fact "clock $c" "$(cat $clk/$c/clk_rate) Hz, enabled $(cat $clk/$c/clk_enable_count)"
+done
+if [ "$1" = regs ]; then
+    reg "controller present state" 0xfe300024
+    reg "controller power and width" 0xfe300028
+    reg "controller clock" 0xfe30002c
+    reg "controller interrupts" 0xfe300030
+fi

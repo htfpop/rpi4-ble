@@ -43,6 +43,12 @@ partition stays as it is.
 To go back: `restore-card.bat E:`. If the Pi does not start, `bootlog.txt` on the boot drive
 says how far it got. No `bootlog.txt` but a `uboot-ran.txt` means it stopped before the loader.
 
+### If Wi-Fi is missing after a secure boot
+
+The decrypted kernel first runs a small check stage (`pi/loader/stage2`). It shows the Wi-Fi
+chip's power, clocks, pins and controller state, what changed since the loader used it, and tries
+to restart the chip. `wifidebug.txt` on the boot drive keeps all of it, with the kernel messages.
+
 ### SSH sessions on the TV (optional)
 
 Create an empty file named `tvmirror.on` on the boot drive. Before starting your kernel, the

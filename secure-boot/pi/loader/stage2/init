@@ -1,0 +1,116 @@
+#!/bin/busybox sh
+# Runs inside the decrypted kernel, before Raspberry Pi OS. Shows why the Wi-Fi
+# chip does or does not start, tries to restart it, then hands over whatever
+# happened. Everything is also in wifidebug.txt on the boot drive.
+/bin/busybox mkdir -p /proc /sys /dev /run /boot /root
+/bin/busybox mount -t proc proc /proc
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs -o mode=0755 tmpfs /run
+mount -t debugfs debugfs /sys/kernel/debug
+e=$(printf '\033')
+C="$e[1;36m" D="$e[2m" N="$e[0m"
+PASS="$e[1;30;42m PASS $N" FAIL="$e[1;97;41m FAIL $N" INFO="$e[1;30;43m INFO $N"
+log=/run/wifidebug.txt
+ui() {
+    printf '%s\n' "$*" > /dev/console
+    printf '%s\n' "$*" | sed "s/$e\[[0-9;]*[mJH]//g" >> $log
+}
+section() { ui ""; ui "$C── $* $N$D────────────────────────────────$N"; }
+show() { while IFS= read -r line; do ui "          $line"; done; }
+
+arg() { tr ' ' '\n' < /proc/cmdline | sed -n "s/^$1=//p" | tail -1; }
+dev=fe300000.mmcnr
+driver=/sys/bus/platform/drivers/mmc-bcm2835
+# The chip shows up as mmcN:0001 under its controller once it answers.
+chip() { ls -d /sys/bus/platform/devices/$dev/mmc_host/mmc*/mmc*:* 2>/dev/null | head -1; }
+wait_chip() { for i in $(seq 20); do [ -n "$(chip)" ] && return 0; usleep 200000; done; return 1; }
+messages() { dmesg | grep -i -e mmcnr -e mmc1 -e exp-gpio -e exp_gpio | tail -"$1"; }
+
+printk=$(cut -f1 /proc/sys/kernel/printk)
+echo 1 > /proc/sys/kernel/printk
+ui "$e[2J$e[H$e[1;97;44m  DECRYPTED KERNEL RUNNING  │  $(uname -r)  │  Wi-Fi check          $N"
+
+for try in $(seq 25); do
+    mount -t vfat -o ro /dev/mmcblk0p1 /boot 2>/dev/null && break
+    usleep 200000
+done
+
+section "A  AS THIS KERNEL FOUND IT"
+wait_chip
+wifi-state regs > /run/after
+show < /run/after
+section "B  CHANGED SINCE WI-FI WORKED IN THE LOADER"
+if [ -s /boot/wifi-before.txt ]; then
+    changed=0
+    while IFS= read -r line; do
+        name=$(printf '%.34s' "$line")
+        old=$(grep -F "$name" /boot/wifi-before.txt | cut -c36-)
+        [ "$old" = "$(printf '%s' "$line" | cut -c36-)" ] && continue
+        changed=1
+        ui "  $INFO  $line"
+        ui "          was: $old"
+    done < /run/after
+    [ $changed = 1 ] || ui "          nothing"
+else
+    ui "          no wifi-before.txt on the card to compare with"
+fi
+section "C  KERNEL MESSAGES"
+messages 6 | show
+
+section "D  STARTING THE CHIP"
+attempt() { # name, seconds off, seconds on before the controller looks
+    [ -e $driver/$dev ] && echo $dev > $driver/unbind
+    off=$(wlreset off 2>&1); sleep "$2"
+    on=$(wlreset on 2>&1); sleep "$3"
+    echo $dev > $driver/bind || ui "          the controller did not restart"
+    if wait_chip; then result=$PASS; else result=$FAIL; fi
+    ui "  $result  $1  (power: $off, then $on)"
+    wifi-state regs > /run/attempt
+    [ "$result" = "$PASS" ] || { messages 3 | show; show < /run/attempt; }
+    [ "$result" = "$PASS" ]
+}
+if [ -n "$(chip)" ]; then
+    ui "  $PASS  the chip answered without help"
+else
+    ui "  $FAIL  the chip did not answer when this kernel started"
+    attempt "power off 1 s, on, restart controller" 1 1 ||
+        attempt "power off 5 s, on 3 s, restart controller" 5 3
+fi
+if [ -n "$(chip)" ]; then
+    ui ""; ui "  $PASS  Wi-Fi chip found: $(basename "$(chip)")"
+else
+    ui ""; ui "  $FAIL  Wi-Fi chip still silent. Details are in wifidebug.txt on the card."
+    sleep 15
+fi
+if grep -q ' /boot ' /proc/mounts; then
+    { cat $log; echo; echo "== measured by the loader while Wi-Fi worked"
+      cat /boot/wifi-before.txt; echo; echo "== all kernel messages"; dmesg; } > /run/full 2>/dev/null
+    mount -o remount,rw /boot && cp /run/full /boot/wifidebug.txt
+    sync
+    umount /boot
+fi
+
+# Hand over to Raspberry Pi OS, as the kernel would have done by itself.
+root=$(arg root)
+find_root() {
+    case "$root" in
+        PARTUUID=*) for u in /sys/class/block/*/uevent; do
+                        grep -qix "$root" $u && { echo /dev/$(basename ${u%/uevent}); return; }
+                    done
+                    echo /dev/mmcblk0p2 ;;
+        *) echo "$root" ;;
+    esac
+}
+ui ""; ui "  $INFO  starting Raspberry Pi OS from $(find_root)"
+for try in $(seq 50); do
+    mount -o ro -t "$(arg rootfstype | grep . || echo ext4)" "$(find_root)" /root 2>/dev/null && break
+    usleep 200000
+done
+echo "$printk" > /proc/sys/kernel/printk
+grep -q ' /root ' /proc/mounts || { ui "  $FAIL  cannot open the system partition ($root)"; while :; do sleep 3600; done; }
+umount /sys/kernel/debug
+for m in proc sys dev run; do mount --move /$m /root/$m; done
+exec switch_root /root /sbin/init

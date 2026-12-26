@@ -109,7 +109,7 @@ case "$result" in
         sum=$(sha256sum /run/payload | cut -c1-16)
         pico=$(sed -n 's/^  Pico W  *\([0-9.]*\) .*/\1/p' /run/bootlog | tail -1)
         cmdline="$cmdline sb.verified=1 sb.sha256=$sum sb.pico=$pico"
-        /usr/sbin/kexec -d -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" \
+        /usr/sbin/kexec -d -l /run/payload --initrd=/usr/share/stage2.gz --dtb=/sys/firmware/fdt --command-line="$cmdline" \
             > /run/kexec.log 2>&1 || { cat /run/kexec.log >> /run/bootlog; refuse "Linux did not accept the kernel"; }
         sbhandover /run/kexec.log /run/payload >> /run/report 2>&1
         cat /run/report > /dev/console
@@ -119,6 +119,8 @@ case "$result" in
         add_extras
         # The next kernel cannot power-cycle the Wi-Fi chip itself, and fails on a
         # chip that has already been used. So let go of it and cycle it here.
+        mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+        mount -o remount,rw /boot && wifi-state regs > /boot/wifi-before.txt
         wifi=$(readlink -f /sys/class/net/wlan0/device)
         host=${wifi%%/mmc_host/*}
         killall wpa_supplicant 2>/dev/null
@@ -126,7 +128,7 @@ case "$result" in
         /usr/sbin/modprobe -r brcmfmac_cyw brcmfmac_wcc brcmfmac 2>/dev/null
         [ "$host" != "$wifi" ] && echo "${host##*/}" > "$host/driver/unbind"
         if result=$(wlreset 2>&1); then
-            say "Wi-Fi chip reset: $result"
+            say "Wi-Fi chip reset, power is now: $result"
         else
             say "could not reset the Wi-Fi chip: $result"
         fi

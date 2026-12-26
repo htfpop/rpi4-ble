@@ -5,7 +5,7 @@ R=/opt/initroot
 B=/opt/boot
 KVER=$(cat /opt/kernel/version)
 
-mkdir -p $R/{proc,sys,dev,run,boot,etc,usr/bin,usr/sbin,usr/lib,usr/lib/firmware/brcm} $B/overlays
+mkdir -p $R/{proc,sys,dev,run,boot,etc,usr/bin,usr/sbin,usr/lib,usr/lib/firmware/brcm,usr/share} $B/overlays
 ln -s usr/bin $R/bin; ln -s usr/sbin $R/sbin; ln -s usr/lib $R/lib
 
 # A program and every library it loads.
@@ -24,7 +24,18 @@ add "$(command -v kmod)" /usr/sbin/modprobe
 add "$(command -v wpa_supplicant)" /usr/sbin/wpa_supplicant
 add "$(command -v kexec)" /usr/sbin/kexec
 add /tmp/sbloader /usr/sbin/sbloader
-add /tmp/wlreset /usr/sbin/wlreset
+cp /tmp/wlreset $R/usr/sbin/wlreset
+cp /tmp/loader/stage2/wifi-state $R/usr/bin/wifi-state
+chmod 755 $R/usr/bin/wifi-state
+# A second, tiny initramfs for the decrypted kernel. It holds no keys.
+S=/tmp/stage2
+mkdir -p $S/bin
+cp /usr/bin/busybox /tmp/wlreset $S/bin/
+cp /tmp/loader/stage2/wifi-state $S/bin/
+cp /tmp/loader/stage2/init $S/init
+chmod 755 $S/init $S/bin/*
+ln -s busybox $S/bin/sh
+(cd $S && find . | LC_ALL=C sort | busybox cpio -o -H newc -R 0:0 | gzip -9) > $R/usr/share/stage2.gz
 cp /tmp/loader/init $R/init
 cp /tmp/loader/report.sh $R/usr/bin/sbreport
 chmod 755 $R/usr/bin/sbreport
