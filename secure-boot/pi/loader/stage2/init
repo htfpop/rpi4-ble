@@ -75,7 +75,8 @@ attempt() { # name, seconds off, seconds on before the controller looks
 if [ -n "$(chip)" ]; then
     ui "  $PASS  the chip answered without help"
 else
-    ui "  $FAIL  the chip did not answer when this kernel started"
+    # Expected: the firmware cuts the chip's power when the loader hands over.
+    ui "  $INFO  the chip lost power in the handover, as expected: turning it back on"
     attempt "power off 1 s, on, restart controller" 1 1 ||
         attempt "power off 5 s, on 3 s, restart controller" 5 3
 fi
