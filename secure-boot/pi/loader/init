@@ -109,11 +109,7 @@ case "$result" in
         sbhandover /run/kexec.log /run/payload >> /run/report 2>&1
         cat /run/report > /dev/console
         sed "s/$(printf '\033')\[[0-9;]*m//g" /run/report >> /run/bootlog
-        say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded)), starting it in 20 s"
-        for left in $(seq 20 -1 1); do
-            printf '\r  starting the decrypted kernel in %2d s ' $left > /dev/console
-            sleep 1
-        done
+        say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded))"
         printf '\n\n\033[1;32m>>> TRANSITIONING to the decrypted kernel now <<<\033[0m\n' > /dev/console
         add_extras
         # kexec skips the power cycle the Wi-Fi chip normally gets. Removing its
