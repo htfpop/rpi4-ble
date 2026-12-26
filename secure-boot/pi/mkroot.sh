@@ -29,12 +29,15 @@ cp /tmp/loader/report.sh $R/usr/bin/sbreport
 chmod 755 $R/usr/bin/sbreport
 cp /tmp/loader/handover.sh $R/usr/bin/sbhandover
 chmod 755 $R/usr/bin/sbhandover
+mkdir -p $R/usr/share/extras
+cp /tmp/loader/extras/* $R/usr/share/extras/
+chmod 644 $R/usr/share/extras/*
 cp /tmp/loader/udhcpc.sh $R/etc/udhcpc.sh
 chmod 755 $R/init $R/etc/udhcpc.sh
 
 M=/usr/lib/modules/$KVER
 mkdir -p $R$M
-for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac brcmfmac_cyw brcmfmac_wcc brcmfmac_bca; do
+for m in ledtrig_timer sdhci_iproc mmc_block vfat nls_cp437 nls_ascii brcmfmac brcmfmac_cyw brcmfmac_wcc brcmfmac_bca ext4; do
     modprobe -S "$KVER" --show-depends "$m" | awk '/^insmod/{print $2}'
 done | sort -u | while read -r ko; do cp --parents "$ko" $R; done
 # Unpacked here: modprobe needs a library the image does not carry to read .xz.

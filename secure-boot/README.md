@@ -43,6 +43,15 @@ partition stays as it is.
 To go back: `restore-card.bat E:`. If the Pi does not start, `bootlog.txt` on the boot drive
 says how far it got. No `bootlog.txt` but a `uboot-ran.txt` means it stopped before the loader.
 
+### SSH sessions on the TV (optional)
+
+Create an empty file named `tvmirror.on` on the boot drive. Before starting your kernel, the
+loader then adds three files to your Raspberry Pi OS: `tvmirror.service`, `zz-tvmirror.sh`
+(in `/etc/profile.d`) and `secureboot-netdiag.service`. Every interactive SSH session is then
+copied to the TV, and `netdiag.txt` on the boot drive records the network state a minute after
+each boot. To remove it, delete `tvmirror.on` and those three files (and the two links in
+`multi-user.target.wants`).
+
 - **Hold Pi updates.** An update to the kernel or firmware overwrites the signed `.dtb`, and the
   Pi then refuses to boot. On the Pi: `sudo apt-mark hold raspi-firmware linux-image-rpi-v8`.
   After an update, copy the `sdcard` files again and rebuild the bundle.

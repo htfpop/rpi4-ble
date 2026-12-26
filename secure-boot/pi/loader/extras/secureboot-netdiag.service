@@ -1,0 +1,8 @@
+[Unit]
+Description=Write network state to the boot drive, to read on a PC
+
+[Service]
+ExecStart=/bin/sh -c 'sleep 60; { uname -r; ip -br address; lsmod | grep brcm; dmesg | grep -i -e brcm -e mmc -e ieee80211; } > /boot/firmware/netdiag.txt 2>&1; sync'
+
+[Install]
+WantedBy=multi-user.target

@@ -9,6 +9,26 @@ mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs -o mode=0700 tmpfs /run
 
+# With tvmirror.on on the boot drive, add the SSH-to-TV mirror (and a network
+# report) to the system about to start. A failure here never stops the boot.
+add_extras() {
+    [ -f /boot/tvmirror.on ] || return 0
+    /usr/sbin/modprobe -q ext4
+    mkdir -p /run/root
+    mount -t ext4 "${dev%p1}p2" /run/root || { say "TV mirror: cannot open your system"; return 0; }
+    units=/run/root/etc/systemd/system
+    if [ -d $units ] && [ -d /run/root/etc/profile.d ]; then
+        mkdir -p $units/multi-user.target.wants
+        cp /usr/share/extras/*.service $units/ &&
+            cp /usr/share/extras/zz-tvmirror.sh /run/root/etc/profile.d/ &&
+            ln -sf ../tvmirror.service ../secureboot-netdiag.service $units/multi-user.target.wants/ &&
+            say "TV mirror installed: SSH sessions will show on the TV"
+    else
+        say "TV mirror: not a Raspberry Pi OS system"
+    fi
+    umount /run/root
+}
+
 led() { echo none > $LED/trigger; echo "$1" > $LED/brightness; }
 # Progress also goes to bootlog.txt on the boot drive, to read on a PC. No secrets.
 found=
@@ -95,6 +115,7 @@ case "$result" in
             sleep 1
         done
         printf '\n\n\033[1;32m>>> TRANSITIONING to the decrypted kernel now <<<\033[0m\n' > /dev/console
+        add_extras
         # kexec skips the power cycle the Wi-Fi chip normally gets. Removing its
         # SD controller switches the chip off, so the next kernel starts it fresh.
         wifi=$(readlink -f /sys/class/net/wlan0/device)

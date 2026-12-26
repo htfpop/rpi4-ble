@@ -1,0 +1,11 @@
+[Unit]
+Description=Show SSH sessions on the TV
+After=getty@tty1.service
+
+[Service]
+ExecStartPre=-/usr/bin/chvt 1
+ExecStart=/bin/sh -c 'rm -f /run/tvmirror; mkfifo /run/tvmirror; chmod 622 /run/tvmirror; while :; do cat /run/tvmirror > /dev/tty1; done'
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
