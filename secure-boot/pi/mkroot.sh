@@ -27,6 +27,8 @@ add /tmp/sbloader /usr/sbin/sbloader
 cp /tmp/loader/init $R/init
 cp /tmp/loader/report.sh $R/usr/bin/sbreport
 chmod 755 $R/usr/bin/sbreport
+cp /tmp/loader/handover.sh $R/usr/bin/sbhandover
+chmod 755 $R/usr/bin/sbhandover
 cp /tmp/loader/udhcpc.sh $R/etc/udhcpc.sh
 chmod 755 $R/init $R/etc/udhcpc.sh
 

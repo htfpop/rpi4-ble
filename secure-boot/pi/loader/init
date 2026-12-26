@@ -26,6 +26,7 @@ say() {
 refuse() {
     echo "drivers: $(cut -d' ' -f1 /proc/modules | tr '\n' ' ')" >> /run/bootlog
     dmesg | grep -i -e brcmf -e mmc -e kexec | tail -30 >> /run/bootlog
+    printf '\n\033[1;31m==== SECURE BOOT REFUSED ====\033[0m\n' > /dev/console
     say "REFUSED: $*"
     killall wpa_supplicant 2>/dev/null
     ip link set wlan0 down 2>/dev/null
@@ -63,7 +64,8 @@ udhcpc -i wlan0 -n -q -t 20 -T 3 -s /etc/udhcpc.sh >/dev/null || {
 
 say "joined, $(ip -4 -o addr show wlan0 | tr -s ' ' | cut -d' ' -f4)"
 say "asking the Pico for the key: press its BOOTSEL button"
-result=$(sbloader /boot/payload.sbb /run/payload 2>/run/sberr) || {
+result=$(SB_UI=/dev/console SB_LOG=/run/bootlog SB_PACE_MS=3000 \
+    sbloader /boot/payload.sbb /run/payload 2>/run/sberr) || {
     cat /run/sberr >> /run/bootlog
     refuse "payload not opened"
 }
@@ -82,13 +84,18 @@ case "$result" in
         cmdline=${result#kernel }
         # On screen in colour, and in bootlog.txt without the colour codes.
         sbreport /boot/payload.sbb /run/payload /boot/kernel8.img > /run/report 2>&1
-        printf '\033[2J\033[H' > /dev/console
+        /usr/sbin/kexec -d -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" \
+            > /run/kexec.log 2>&1 || { cat /run/kexec.log >> /run/bootlog; refuse "Linux did not accept the kernel"; }
+        sbhandover /run/kexec.log /run/payload >> /run/report 2>&1
         cat /run/report > /dev/console
         sed "s/$(printf '\033')\[[0-9;]*m//g" /run/report >> /run/bootlog
-        /usr/sbin/kexec -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" ||
-            refuse "Linux did not accept the kernel"
-        say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded)), starting it in 15 s"
-        sleep 15
+        say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded)), starting it in 20 s"
+        for left in $(seq 20 -1 1); do
+            printf '\r  starting the decrypted kernel in %2d s ' $left > /dev/console
+            sleep 1
+        done
+        printf '\n\n\033[1;32m>>> TRANSITIONING to the decrypted kernel now <<<\033[0m\n' > /dev/console
+        say "transitioning to the decrypted kernel"
         umount /boot
         killall wpa_supplicant 2>/dev/null
         ip link set wlan0 down

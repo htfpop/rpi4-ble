@@ -7,10 +7,14 @@
  * Prints "exec" or "kernel <cmdline>" and exits 0 only if all of that worked.
  * SB_DIR (default /etc/sb) holds pico.crt, pi.crt, pi.key and sign.pub.
  * SB_PICO overrides discovery with an IPv4 address.
+ * SB_UI (a terminal) gets a live picture of the exchange, SB_LOG (a file) the
+ * same lines without colour. Neither ever gets the AES key or a private key.
  */
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
+#include <stdarg.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,6 +23,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <openssl/crypto.h>
@@ -35,8 +40,73 @@
 #define MAX_BUNDLE (600u * 1024 * 1024)
 
 static const char *sb_dir = "/etc/sb";
+static FILE *screen, *logfile;
+
+#define CYAN "\033[1;36m"
+#define GREEN "\033[1;32m"
+#define RED "\033[1;31m"
+#define YELLOW "\033[1;33m"
+#define PLAIN "\033[0m"
+
+/* To the screen as written; to the log with the colour codes removed. */
+static void ui(const char *fmt, ...) {
+    char line[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(line, sizeof line, fmt, args);
+    va_end(args);
+    if (screen) {
+        fputs(line, screen);
+        fflush(screen);
+    }
+    if (logfile) {
+        for (const char *c = line; *c; c++) {
+            if (*c == '\033') {
+                while (c[1] && *c != 'm' && *c != 'J' && *c != 'H') c++;
+                continue;
+            }
+            fputc(*c, logfile);
+        }
+        fflush(logfile);
+    }
+}
+
+/* Redrawn in place (countdown, progress bar), so it stays out of the log. */
+static void live(const char *fmt, ...) {
+    if (!screen) return;
+    va_list args;
+    va_start(args, fmt);
+    fputc('\r', screen);
+    vfprintf(screen, fmt, args);
+    va_end(args);
+    fflush(screen);
+}
+
+static const char *hint(const char *why) {
+    static const struct { const char *why, *hint; } hints[] = {
+        { "no key server", "Is the Pico powered, and on the same Wi-Fi as this Pi?" },
+        { "cannot connect", "The Pico answered discovery but refused TCP. Restart the Pico." },
+        { "handshake failed", "Pico and card were built from different keys: rebuild both." },
+        { "not pinned", "This is not your Pico's certificate. Someone else may be answering." },
+        { "did not release", "BOOTSEL was not pressed within 60 seconds. Reboot and try again." },
+        { "BAD SIGNATURE", "payload.sbb was changed or signed by another key. Rebuild it." },
+        { "wrong key", "The Pico's AES key is not the one payload.sbb was built with." },
+        { "version 1 bundle", "payload.sbb is damaged or not a bundle. Rebuild it." },
+    };
+    for (size_t i = 0; i < sizeof hints / sizeof *hints; i++)
+        if (strstr(why, hints[i].why)) return hints[i].hint;
+    return "See bootlog.txt on the boot drive.";
+}
 
 static void die(const char *why) {
+    char detail[256] = "";
+    unsigned long code = ERR_peek_error();
+    if (code) ERR_error_string_n(code, detail, sizeof detail);
+    ui("\n\n" RED "==== BOOT STOPPED ====" PLAIN "\n");
+    ui("  what     %s\n", why);
+    ui("  try      %s\n", hint(why));
+    if (code) ui("  detail   %s\n", detail);
+    ui("  The kernel stays encrypted and nothing is started.\n");
     fprintf(stderr, "sbloader: %s\n", why);
     ERR_print_errors_fp(stderr);
     exit(1);
@@ -86,6 +156,45 @@ static void set_timeout(int fd, int seconds) {
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 }
 
+static void show_cert(const char *title, X509 *cert) {
+    char name[128] = "?";
+    X509_NAME_get_text_by_NID(X509_get_subject_name(cert), NID_commonName, name, sizeof name);
+    unsigned char point[133], digest[32];
+    size_t point_len = 0;
+    unsigned int digest_len = 0;
+    EVP_PKEY *key = X509_get0_pubkey(cert);
+    X509_digest(cert, EVP_sha256(), digest, &digest_len);
+    ui("\n  " YELLOW "%s" PLAIN "\n", title);
+    ui("    subject       CN=%s\n", name);
+    if (key && EVP_PKEY_get_octet_string_param(key, "pub", point, sizeof point, &point_len) == 1) {
+        ui("    public key    EC P-256, %zu bytes", point_len);
+        for (size_t i = 0; i < point_len; i++)
+            ui("%s%02x", i == 0 || (i - 1) % 32 == 0 ? "\n      " : "", point[i]);
+        ui("\n");
+    }
+    ui("    SHA-256       ");
+    for (unsigned int i = 0; i < digest_len; i++) ui("%02x", digest[i]);
+    ui("\n");
+}
+
+/* First line of a small file, or the MAC the kernel learnt for an address. */
+static void own_mac(char out[18]) {
+    FILE *f = fopen("/sys/class/net/wlan0/address", "r");
+    if (!f || fscanf(f, "%17s", out) != 1) strcpy(out, "unknown");
+    if (f) fclose(f);
+}
+
+static void peer_mac(const char *ip, char out[18]) {
+    char line[256], address[64], mac[18];
+    strcpy(out, "unknown");
+    FILE *f = fopen("/proc/net/arp", "r");
+    if (!f) return;
+    while (fgets(line, sizeof line, f))
+        if (sscanf(line, "%63s %*s %*s %17s", address, mac) == 2 && !strcmp(address, ip))
+            strcpy(out, mac);
+    fclose(f);
+}
+
 /* Broadcast until the Pico answers. The answer is only an address: TLS below
  * decides whether to trust whoever is there. */
 static struct in_addr find_pico(void) {
@@ -129,9 +238,21 @@ static void fetch_key(unsigned char key[KEY_LEN]) {
 
     struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons(8443),
                                 .sin_addr = find_pico() };
+    ui(CYAN "== CONNECTING TO THE KEY SERVER" PLAIN "\n");
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     set_timeout(fd, 90); /* covers the 60 s wait for the BOOTSEL press */
     if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) die("cannot connect to the key server");
+    struct sockaddr_in me;
+    socklen_t me_len = sizeof me;
+    getsockname(fd, (struct sockaddr *)&me, &me_len);
+    char pi_ip[INET_ADDRSTRLEN], pico_ip[INET_ADDRSTRLEN], pi_mac[18], pico_mac[18];
+    inet_ntop(AF_INET, &me.sin_addr, pi_ip, sizeof pi_ip);
+    inet_ntop(AF_INET, &addr.sin_addr, pico_ip, sizeof pico_ip);
+    own_mac(pi_mac);
+    peer_mac(pico_ip, pico_mac);
+    ui("  this Pi     %s:%u   MAC %s\n", pi_ip, ntohs(me.sin_port), pi_mac);
+    ui("  Pico W      %s:%u   MAC %s\n", pico_ip, ntohs(addr.sin_port), pico_mac);
+    ui("  found by    %s\n", getenv("SB_PICO") ? "fixed address" : "UDP broadcast, port 8444");
     SSL *ssl = SSL_new(ctx);
     SSL_set_fd(ssl, fd);
     if (SSL_connect(ssl) != 1) die("TLS handshake failed");
@@ -143,28 +264,72 @@ static void fetch_key(unsigned char key[KEY_LEN]) {
     if (!pinned || !peer || X509_cmp(pinned, peer) != 0) die("key server certificate is not pinned");
     fclose(f);
 
+    ui("\n" CYAN "== MUTUAL TLS: each side proves it holds its private key" PLAIN "\n");
+    const char *group = OBJ_nid2sn(SSL_get_negotiated_group(ssl));
+    ui("  protocol    %s, %s, key exchange %s\n", SSL_get_version(ssl),
+       SSL_get_cipher_name(ssl), group ? group : "?");
+    show_cert("received from the Pico", peer);
+    ui("    " GREEN "matches the certificate pinned in this image" PLAIN "\n");
+    show_cert("sent by this Pi", SSL_get_certificate(ssl));
+    ui("    " GREEN "accepted by the Pico" PLAIN "\n");
+
     if (SSL_write(ssl, "GET KEY\n", 8) != 8) die("request failed");
     fprintf(stderr, "sbloader: press BOOTSEL on the Pico\n");
+    ui("\n" CYAN "== ASKING FOR THE KEY: press BOOTSEL on the Pico" PLAIN "\n");
+    for (int left = 60; !SSL_pending(ssl); left--) {
+        struct pollfd wait = { .fd = fd, .events = POLLIN };
+        live("  waiting for the button ... %2d s ", left > 0 ? left : 0);
+        if (poll(&wait, 1, 1000) != 0) break;
+        if (left < -30) die("the key server did not release the key");
+    }
     for (int got = 0; got < KEY_LEN;) {
         int n = SSL_read(ssl, key + got, KEY_LEN - got);
         if (n <= 0) die("the key server did not release the key");
         got += n;
     }
+    ui("\n  " GREEN "key received (32 bytes, kept in memory, never shown)" PLAIN "\n");
     SSL_shutdown(ssl);
     SSL_free(ssl);
     SSL_CTX_free(ctx);
     close(fd);
 }
 
+/* AES takes a fraction of a second; pace_ms stretches the bar so it can be seen. */
+static void progress(size_t done, size_t total, const struct timespec *start, long pace_ms) {
+    static int shown = -1;
+    int percent = total ? (int)(done * 100 / total) : 100;
+    if (!screen || percent == shown) return;
+    shown = percent;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    long early = pace_ms * percent / 100 - (now.tv_sec - start->tv_sec) * 1000 -
+                 (now.tv_nsec - start->tv_nsec) / 1000000;
+    if (early > 0) {
+        struct timespec nap = { early / 1000, early % 1000 * 1000000 };
+        nanosleep(&nap, NULL);
+    }
+    char bar[41];
+    for (int i = 0; i < 40; i++) bar[i] = i < percent * 40 / 100 ? '#' : '.';
+    bar[40] = 0;
+    live("  [" GREEN "%s" PLAIN "] %3d%%  %5.2f / %.2f MiB", bar, percent,
+         done / 1048576.0, total / 1048576.0);
+}
+
 int main(int argc, char **argv) {
     if (argc != 3) die("usage: sbloader BUNDLE OUTFILE");
     if (getenv("SB_DIR")) sb_dir = getenv("SB_DIR");
     signal(SIGPIPE, SIG_IGN);
+    if (getenv("SB_UI")) screen = fopen(getenv("SB_UI"), "w");
+    if (getenv("SB_LOG")) logfile = fopen(getenv("SB_LOG"), "a");
+    long pace_ms = getenv("SB_PACE_MS") ? atol(getenv("SB_PACE_MS")) : 0;
+    ui("\033[2J\033[H" CYAN "== SECURE BOOT" PLAIN "\n");
+    ui("  U-Boot checked this loader's RSA-4096 signature before starting it.\n");
 
     size_t len;
     unsigned char *data = read_file(argv[1], &len);
     size_t body_len = len - SIG_LEN;
     check_signature(data, body_len);
+    ui("  payload.sbb: RSA-4096 signature " GREEN "VALID" PLAIN " (%zu bytes)\n\n", len);
 
     uint64_t ct_len = 0;
     for (int i = 7; i >= 0; i--) ct_len = ct_len << 8 | data[20 + i];
@@ -177,17 +342,33 @@ int main(int argc, char **argv) {
     unsigned char key[KEY_LEN];
     fetch_key(key);
 
+    if (screen && pace_ms) sleep(4);
+    ui("\033[2J\033[H" CYAN "== DECRYPTING THE KERNEL (AES-256-GCM)" PLAIN "\n");
     unsigned char *plain = malloc(ct_len ? ct_len : 1);
     EVP_CIPHER_CTX *c = EVP_CIPHER_CTX_new();
     int n = 0, tail = 0;
     if (!plain || !c || EVP_DecryptInit_ex(c, EVP_aes_256_gcm(), NULL, key, data + 8) != 1 ||
-        EVP_DecryptUpdate(c, NULL, &n, data, (int)start) != 1 ||
-        EVP_DecryptUpdate(c, plain, &n, data + start, (int)ct_len) != 1 ||
-        EVP_CIPHER_CTX_ctrl(c, EVP_CTRL_GCM_SET_TAG, TAG_LEN, data + start + ct_len) != 1 ||
+        EVP_DecryptUpdate(c, NULL, &n, data, (int)start) != 1)
+        die("decryption failed: wrong key");
+    struct timespec began;
+    clock_gettime(CLOCK_MONOTONIC, &began);
+    n = 0;
+    for (size_t done = 0; done < ct_len;) {
+        int step = ct_len - done > 65536 ? 65536 : (int)(ct_len - done), got = 0;
+        if (EVP_DecryptUpdate(c, plain + done, &got, data + start + done, step) != 1)
+            die("decryption failed: wrong key");
+        done += step;
+        n += got;
+        progress(done, ct_len, &began, pace_ms);
+    }
+    if (screen) fputc('\n', screen);
+    if (EVP_CIPHER_CTX_ctrl(c, EVP_CTRL_GCM_SET_TAG, TAG_LEN, data + start + ct_len) != 1 ||
         EVP_DecryptFinal_ex(c, plain + n, &tail) != 1)
         die("decryption failed: wrong key");
     EVP_CIPHER_CTX_free(c);
     OPENSSL_cleanse(key, sizeof key);
+    ui("  %llu bytes decrypted, authentication tag " GREEN "VERIFIED" PLAIN "\n",
+       (unsigned long long)ct_len);
 
     int out = open(argv[2], O_WRONLY | O_CREAT | O_TRUNC, 0700);
     if (out < 0) die("cannot create the output file");
