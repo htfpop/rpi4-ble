@@ -95,11 +95,20 @@ case "$result" in
             sleep 1
         done
         printf '\n\n\033[1;32m>>> TRANSITIONING to the decrypted kernel now <<<\033[0m\n' > /dev/console
-        say "transitioning to the decrypted kernel"
-        umount /boot
+        # kexec skips the power cycle the Wi-Fi chip normally gets. Removing its
+        # SD controller switches the chip off, so the next kernel starts it fresh.
+        wifi=$(readlink -f /sys/class/net/wlan0/device)
+        host=${wifi%%/mmc_host/*}
         killall wpa_supplicant 2>/dev/null
         ip link set wlan0 down
         /usr/sbin/modprobe -r brcmfmac_cyw brcmfmac_wcc brcmfmac 2>/dev/null
+        if [ "$host" != "$wifi" ] && echo "${host##*/}" > "$host/driver/unbind"; then
+            say "Wi-Fi chip switched off (${host##*/})"
+        else
+            say "could not switch off the Wi-Fi chip"
+        fi
+        say "transitioning to the decrypted kernel"
+        umount /boot
         /usr/sbin/kexec -e
         refuse "could not start the kernel" ;;
     *)
