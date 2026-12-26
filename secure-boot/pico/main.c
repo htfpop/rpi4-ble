@@ -59,6 +59,7 @@ static uint32_t typed_ms; /* last keystroke */
 mbedtls_ms_time_t mbedtls_ms_time(void) { return to_ms_since_boot(get_absolute_time()); }
 
 /* BOOTSEL shares the flash chip select, so flash must be idle while reading. */
+/* From Raspberry Pi's pico-examples (BSD-3-Clause), see THIRD-PARTY-NOTICES.md. */
 static bool __no_inline_not_in_flash_func(bootsel_pressed)(void) {
     const uint CS_PIN_INDEX = 1;
     uint32_t flags = save_and_disable_interrupts();

@@ -188,6 +188,6 @@ Run the tests on the Pi with `cargo test`. They never reboot it, power it off or
 
 Want this on your own hardware, with your own keys, commands or approval step? [Open an issue](https://github.com/htfpop/rpi4-ble/issues/new) and describe what you are building. Issues are public, so leave out anything confidential.
 
-**License:** none has been chosen yet, so all rights are reserved. You can read the code here. Ask before you copy, change or ship it.
+**License:** none has been chosen yet, so all rights are reserved except in the [third-party parts](THIRD-PARTY-NOTICES.md). You can read and fork the code on GitHub. Ask before you use, change or ship it.
 
 <sub>Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is independent and is not endorsed by Raspberry Pi Ltd.</sub>
