@@ -68,11 +68,11 @@ result=$(sbloader /boot/payload.sbb /run/payload 2>/run/sberr) || {
     refuse "payload not opened"
 }
 say "payload opened, starting it"
-umount /boot
 led 1
 
 case "$result" in
     exec)
+        umount /boot
         /run/payload
         code=$?
         [ $code -eq 0 ] || refuse "the program failed ($code)"
@@ -80,11 +80,20 @@ case "$result" in
         while :; do sleep 3600; done ;;
     kernel*)
         cmdline=${result#kernel }
+        # On screen in colour, and in bootlog.txt without the colour codes.
+        sbreport /boot/payload.sbb /run/payload /boot/kernel8.img > /run/report 2>&1
+        printf '\033[2J\033[H' > /dev/console
+        cat /run/report > /dev/console
+        sed "s/$(printf '\033')\[[0-9;]*m//g" /run/report >> /run/bootlog
+        /usr/sbin/kexec -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" ||
+            refuse "Linux did not accept the kernel"
+        say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded)), starting it in 15 s"
+        sleep 15
+        umount /boot
         killall wpa_supplicant 2>/dev/null
         ip link set wlan0 down
         /usr/sbin/modprobe -r brcmfmac_cyw brcmfmac_wcc brcmfmac 2>/dev/null
-        /usr/sbin/kexec -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" &&
-            /usr/sbin/kexec -e
+        /usr/sbin/kexec -e
         refuse "could not start the kernel" ;;
     *)
         refuse "unknown payload type" ;;

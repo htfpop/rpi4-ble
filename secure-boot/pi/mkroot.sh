@@ -25,6 +25,8 @@ add "$(command -v wpa_supplicant)" /usr/sbin/wpa_supplicant
 add "$(command -v kexec)" /usr/sbin/kexec
 add /tmp/sbloader /usr/sbin/sbloader
 cp /tmp/loader/init $R/init
+cp /tmp/loader/report.sh $R/usr/bin/sbreport
+chmod 755 $R/usr/bin/sbreport
 cp /tmp/loader/udhcpc.sh $R/etc/udhcpc.sh
 chmod 755 $R/init $R/etc/udhcpc.sh
 
