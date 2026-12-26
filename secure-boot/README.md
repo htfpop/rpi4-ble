@@ -113,7 +113,8 @@ dropped after two minutes. The Pi's Wi-Fi still comes from `wifi.conf`.
 | Success | steady | steady |
 | Failure | off | rapid blink |
 
-The Pico allows 60 seconds for the press.
+There is no time limit for the press: both boards wait. Press it only when you are booting the
+Pi yourself, because a request left waiting stays armed.
 
 ## Changing keys
 

@@ -3,7 +3,7 @@
  * LED: slow blink       joining Wi-Fi or waiting for the Pi
  *      double blink     Pi authenticated, press BOOTSEL
  *      steady           key sent
- *      rapid blink      failed (bad client, bad request or no press in time)
+ *      rapid blink      failed (bad client or bad request)
  */
 #include <stdio.h>
 #include <string.h>
@@ -35,7 +35,6 @@
 
 #define TLS_PORT 8443
 #define FIND_PORT 8444
-#define PRESS_TIMEOUT_MS 60000
 #define REQUEST_TIMEOUT_MS 30000
 
 static enum { WAITING, NEED_PRESS, SENT, FAILED } state = WAITING;
@@ -317,7 +316,7 @@ static err_t on_recv(void *arg, struct altcp_pcb *pcb, struct pbuf *p, err_t err
     if (state == WAITING && strchr(request, '\n')) {
         if (strcmp(request, "GET KEY\n") != 0) { fail("unknown request"); return ERR_OK; }
         state = NEED_PRESS;
-        printf("Pi authenticated: press BOOTSEL within %d seconds\n", PRESS_TIMEOUT_MS / 1000);
+        printf("Pi authenticated: press BOOTSEL (no time limit)\n");
         since_ms = now_ms();
     }
     return ERR_OK;
@@ -335,7 +334,12 @@ static void on_err(void *arg, err_t err) { /* includes failed handshakes */
 
 static err_t on_accept(void *arg, struct altcp_pcb *pcb, err_t err) {
     if (err != ERR_OK || !pcb) return ERR_VAL;
-    if (client) { altcp_abort(pcb); return ERR_ABRT; } /* one at a time */
+    /* One at a time, newest first: with no time limit on the button, a Pi that was
+     * power-cycled while waiting would otherwise lock itself out. */
+    if (client) {
+        printf("replacing the earlier connection\n");
+        drop_client();
+    }
     client = pcb;
     state = WAITING;
     snprintf(last_peer, sizeof(last_peer), "%s", ipaddr_ntoa(altcp_get_ip(pcb, 0)));
@@ -443,8 +447,6 @@ int main(void) {
                 } else {
                     fail("could not send the key");
                 }
-            } else if (now_ms() - since_ms > PRESS_TIMEOUT_MS) {
-                fail("no button press in time");
             }
         } else if (client && now_ms() - since_ms > REQUEST_TIMEOUT_MS) {
             if (state == SENT) drop_client(); else fail("no request from the client");

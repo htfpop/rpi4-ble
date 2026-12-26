@@ -13,6 +13,7 @@
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <poll.h>
 #include <stdarg.h>
 #include <signal.h>
@@ -88,7 +89,7 @@ static const char *hint(const char *why) {
         { "cannot connect", "The Pico answered discovery but refused TCP. Restart the Pico." },
         { "handshake failed", "Pico and card were built from different keys: rebuild both." },
         { "not pinned", "This is not your Pico's certificate. Someone else may be answering." },
-        { "did not release", "BOOTSEL was not pressed within 60 seconds. Reboot and try again." },
+        { "did not release", "The Pico dropped the connection. Check it, then reboot the Pi." },
         { "BAD SIGNATURE", "payload.sbb was changed or signed by another key. Rebuild it." },
         { "wrong key", "The Pico's AES key is not the one payload.sbb was built with." },
         { "version 1 bundle", "payload.sbb is damaged or not a bundle. Rebuild it." },
@@ -240,7 +241,13 @@ static void fetch_key(unsigned char key[KEY_LEN]) {
                                 .sin_addr = find_pico() };
     ui(CYAN "== CONNECTING TO THE KEY SERVER" PLAIN "\n");
     int fd = socket(AF_INET, SOCK_STREAM, 0);
-    set_timeout(fd, 90); /* covers the 60 s wait for the BOOTSEL press */
+    set_timeout(fd, 90);
+    /* The button has no time limit, so notice a Pico that has gone away. */
+    int on = 1, idle = 10, every = 5, tries = 6;
+    setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof on);
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof idle);
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &every, sizeof every);
+    setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &tries, sizeof tries);
     if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) die("cannot connect to the key server");
     struct sockaddr_in me;
     socklen_t me_len = sizeof me;
@@ -276,11 +283,10 @@ static void fetch_key(unsigned char key[KEY_LEN]) {
     if (SSL_write(ssl, "GET KEY\n", 8) != 8) die("request failed");
     fprintf(stderr, "sbloader: press BOOTSEL on the Pico\n");
     ui("\n" CYAN "== ASKING FOR THE KEY: press BOOTSEL on the Pico" PLAIN "\n");
-    for (int left = 60; !SSL_pending(ssl); left--) {
+    for (int waited = 0; !SSL_pending(ssl); waited++) {
         struct pollfd wait = { .fd = fd, .events = POLLIN };
-        live("  waiting for the button ... %2d s ", left > 0 ? left : 0);
+        live("  waiting for the button ... %d s ", waited);
         if (poll(&wait, 1, 1000) != 0) break;
-        if (left < -30) die("the key server did not release the key");
     }
     for (int got = 0; got < KEY_LEN;) {
         int n = SSL_read(ssl, key + got, KEY_LEN - got);
