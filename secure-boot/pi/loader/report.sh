@@ -3,42 +3,47 @@
 # Shows the kernel as it sat on the card (encrypted), after decryption, and
 # unpacked, then sums up what it is. Never touches or prints the key.
 bundle=$1 kernel=$2 original=$3
-C=$(printf '\033[1;36m') G=$(printf '\033[1;32m') Y=$(printf '\033[1;33m') N=$(printf '\033[0m')
+e=$(printf '\033')
+C="$e[1;36m" G="$e[1;32m" R="$e[31m" D="$e[2m" B="$e[1m" N="$e[0m"
+PASS="$e[1;30;42m PASS $N" WARN="$e[1;30;43m NOTE $N"
 
-title() { printf '\n%s== %s%s\n' "$C" "$*" "$N"; }
-row() { printf '  %-16s %s\n' "$1" "$2"; }
+section() {
+    line=$(printf '%*s' $((68 - ${#1})) '' | sed 's/ /─/g')
+    printf '\n%s── %s %s%s%s%s\n' "$C" "$1" "$N" "$D" "$line" "$N"
+}
+row() { printf '          %-13s %s\n' "$1" "$2"; }
 byte() { od -A n -t u1 -j "$1" -N 1 "$bundle" | tr -d ' '; }
 
 # The ciphertext follows a 28-byte header and the kernel command line.
 start=$((28 + $(byte 6) + 256 * $(byte 7)))
 
-title "1. ENCRYPTED, as stored on the card (payload.sbb from byte $start)"
-xxd -s $start -l 64 "$bundle"
-
-title "2. DECRYPTED with the Pico's key (1f8b = gzip, a compressed kernel)"
-xxd -l 64 "$kernel"
+section "5  CIPHERTEXT -> PLAINTEXT"
+printf '  %sON THE CARD%s  encrypted, payload.sbb from byte %s\n%s' "$B" "$N" $start "$R"
+xxd -s $start -l 48 "$bundle"
+printf '%s                              ▼  AES-256-GCM with the key from your Pico  ▼\n' "$N"
+printf '  %sIN MEMORY%s    decrypted, 1f8b = gzip (a compressed kernel)\n%s' "$B" "$N" "$G"
+xxd -l 48 "$kernel"
+printf '%s' "$N"
 
 head=/run/kernel-head
 zcat "$kernel" | head -c 64 > $head
-title "3. UNPACKED kernel header (ARMd at byte 0x38 = 64-bit ARM Linux)"
-xxd $head
-
-title "4. SUMMARY"
+section "6  KERNEL IMAGE"
+xxd -l 16 $head
+xxd -s 48 -l 16 $head
 if [ "$(dd if=$head bs=1 skip=56 count=4 2>/dev/null)" = ARMd ]; then
-    row "Type" "${G}Linux kernel image, ARM 64-bit${N}"
+    printf '  %s  Valid 64-bit ARM Linux image  (magic "ARMd" at byte 0x38)\n' "$PASS"
 else
-    row "Type" "${Y}NOT an ARM 64-bit kernel${N}"
+    printf '  %s  NOT an ARM 64-bit kernel\n' "$WARN"
 fi
 rm -f $head
-row "Version" "$(zcat "$kernel" | strings | grep -m1 '^Linux version ' | cut -d' ' -f3)"
-row "Compressed" "$(wc -c < "$kernel") bytes"
-row "Unpacked" "$(zcat "$kernel" | wc -c) bytes"
 sum=$(sha256sum "$kernel" | cut -d' ' -f1)
-row "SHA-256" "$sum"
+row "Version" "$(zcat "$kernel" | strings | grep -m1 '^Linux version ' | cut -d' ' -f3)"
+row "Size" "$(wc -c < "$kernel") bytes, $(zcat "$kernel" | wc -c) unpacked"
+printf '  SHA-256 %s\n' "$sum"
 if [ ! -f "$original" ]; then
-    row "Matches card" "no kernel8.img on the card to compare with"
+    printf '  %s  No kernel8.img on the card to compare with\n' "$WARN"
 elif [ "$(sha256sum "$original" | cut -d' ' -f1)" = "$sum" ]; then
-    row "Matches card" "${G}yes, identical to kernel8.img${N}"
+    printf '  %s  Identical to the original kernel8.img\n' "$PASS"
 else
-    row "Matches card" "${Y}no: kernel8.img changed since the bundle was built${N}"
+    printf '  %s  kernel8.img changed since the bundle was built\n' "$WARN"
 fi

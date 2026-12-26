@@ -21,8 +21,8 @@ add_extras() {
         mkdir -p $units/multi-user.target.wants
         cp /usr/share/extras/*.service $units/ &&
             cp /usr/share/extras/zz-tvmirror.sh /run/root/etc/profile.d/ &&
-            cp /usr/share/extras/secureboot-wifi.sh /run/root/etc/ &&
-            ln -sf ../tvmirror.service ../secureboot-netdiag.service $units/multi-user.target.wants/ &&
+            cp /usr/share/extras/secureboot-wifi.sh /usr/share/extras/secureboot-banner.sh /run/root/etc/ &&
+            ln -sf ../tvmirror.service ../secureboot-netdiag.service ../secureboot-banner.service $units/multi-user.target.wants/ &&
             say "TV mirror installed: SSH sessions will show on the TV"
     else
         say "TV mirror: not a Raspberry Pi OS system"
@@ -47,7 +47,7 @@ say() {
 refuse() {
     echo "drivers: $(cut -d' ' -f1 /proc/modules | tr '\n' ' ')" >> /run/bootlog
     dmesg | grep -i -e brcmf -e mmc -e kexec | tail -30 >> /run/bootlog
-    printf '\n\033[1;31m==== SECURE BOOT REFUSED ====\033[0m\n' > /dev/console
+    printf '\n\033[1;97;41m  SECURE BOOT REFUSED                                                     \033[0m\n' > /dev/console
     say "REFUSED: $*"
     killall wpa_supplicant 2>/dev/null
     ip link set wlan0 down 2>/dev/null
@@ -105,13 +105,17 @@ case "$result" in
         cmdline=${result#kernel }
         # On screen in colour, and in bootlog.txt without the colour codes.
         sbreport /boot/payload.sbb /run/payload /boot/kernel8.img > /run/report 2>&1
+        # Facts for the login banner. Only a secure boot puts them on the command line.
+        sum=$(sha256sum /run/payload | cut -c1-16)
+        pico=$(sed -n 's/^  Pico W  *\([0-9.]*\) .*/\1/p' /run/bootlog | tail -1)
+        cmdline="$cmdline sb.verified=1 sb.sha256=$sum sb.pico=$pico"
         /usr/sbin/kexec -d -l /run/payload --dtb=/sys/firmware/fdt --command-line="$cmdline" \
             > /run/kexec.log 2>&1 || { cat /run/kexec.log >> /run/bootlog; refuse "Linux did not accept the kernel"; }
         sbhandover /run/kexec.log /run/payload >> /run/report 2>&1
         cat /run/report > /dev/console
         sed "s/$(printf '\033')\[[0-9;]*m//g" /run/report >> /run/bootlog
         say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded))"
-        printf '\n\n\033[1;32m>>> TRANSITIONING to the decrypted kernel now <<<\033[0m\n' > /dev/console
+        printf '\n\033[1;30;42m  ▶  TRANSITIONING to the decrypted kernel                                \033[0m\n' > /dev/console
         add_extras
         # kexec skips the power cycle the Wi-Fi chip normally gets. Removing its
         # SD controller switches the chip off, so the next kernel starts it fresh.
