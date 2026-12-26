@@ -14,11 +14,11 @@ waits for someone to press a button on a second board, and only then decrypts th
 ![RSA-4096](https://img.shields.io/badge/Signed-RSA--4096-30A14E?style=for-the-badge)
 ![AES-256-GCM](https://img.shields.io/badge/Encrypted-AES--256--GCM-30A14E?style=for-the-badge)
 
-<a href="media/rpi-sizzle-reel.mp4">
+<a href="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/media/rpi-sizzle-reel-web.mp4">
   <img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/media/reel-preview.gif" alt="Silent preview of the 90 second film; click for the full video" width="100%">
 </a>
 
-**[Watch the 90 second film](media/rpi-sizzle-reel.mp4)**<br>
+**[Watch the 90 second film](https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/media/rpi-sizzle-reel-web.mp4)** · [Full quality download](https://github.com/htfpop/rpi4-ble/raw/main/media/rpi-sizzle-reel.mp4) (69 MB)<br>
 <sub>Simulated visuals with example values. The Bluetooth and secure boot code it shows is in this repository.</sub>
 
 [What it does](#what-it-does) · [How it works](#how-it-works) · [Secure boot](#secure-boot) · [Quick start](#quick-start) · [Commands](#commands) · [Status](#status) · [Limits](#security-limits) · [Use it in a product](#using-this-in-a-product) · [License](#license)
