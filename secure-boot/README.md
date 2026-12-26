@@ -58,14 +58,18 @@ to restart the chip. `wifidebug.txt` on the boot drive keeps all of it, with the
 ### SSH sessions on the TV (optional)
 
 Create an empty file named `tvmirror.on` on the boot drive. Before starting your kernel, the
-loader then adds six files to your Raspberry Pi OS: `tvmirror.service`, `zz-tvmirror.sh`
-(in `/etc/profile.d`), `secureboot-netdiag.service` and `/etc/secureboot-wifi.sh`, which records
-whether Wi-Fi came up, and `secureboot-banner.service` with
-`/etc/secureboot-banner.sh`, which puts a "secure boot passed" banner on the login screen after a
-secure boot only. Every interactive SSH session is then
+loader then adds these to your Raspberry Pi OS:
+
+- `tvmirror.service` and `/etc/profile.d/zz-tvmirror.sh`: the mirror
+- `secureboot-netdiag.service` and `/etc/secureboot-wifi.sh`: record whether Wi-Fi came up
+- `secureboot-banner.service` and `/etc/secureboot-banner.sh`: a "secure boot passed" banner on
+  the login screen, after a secure boot only
+- `secureboot-font.service` and `/usr/local/lib/secureboot/`: console text sized to the screen
+
+Every interactive SSH session is then
 copied to the TV, and `netdiag.txt` on the boot drive records the network state a minute after
-each boot. To remove it, delete `tvmirror.on` and those six files (and the two links in
-`multi-user.target.wants`).
+each boot. To remove it, delete `tvmirror.on`, the files above and the four service links in
+`multi-user.target.wants`.
 
 - **Hold Pi updates.** An update to the kernel or firmware overwrites the signed `.dtb`, and the
   Pi then refuses to boot. On the Pi: `sudo apt-mark hold raspi-firmware linux-image-rpi-v8`.
@@ -153,11 +157,12 @@ The default AES key is 32 bytes of `0xFF`. It protects nothing until you change 
 
 ## Tested so far
 
-In an emulator (QEMU raspi4b): U-Boot starts the signed image and refuses a damaged one, and the
-loader hands off with kexec to the stock Raspberry Pi kernel, which mounts its root partition with
-all four cores. Wi-Fi and the Pico steps were faked there. The loader's TLS and decryption pass
-against a stand-in Pico. Nothing has run on a real Pi 4 or Pico W yet, so Wi-Fi, the LEDs, the
-BOOTSEL button, the link between the two boards, Bluetooth and Remote Desktop are unproven.
+On a real Pi 4 and Pico W: the full boot, from U-Boot through the BOOTSEL press to the decrypted
+stock Raspberry Pi kernel, with Wi-Fi, SSH and the Bluetooth and Remote Desktop services running
+afterwards.
+
+In an emulator (QEMU raspi4b) only: U-Boot refusing an unsigned or damaged image, and the console
+text sizes from 800x480 to 4K.
 
 The loader uses Raspberry Pi's kernel rebuilt with kexec. The first build compiles it (about 20
 minutes); Docker keeps the result, and `ccache` speeds up recompiles.

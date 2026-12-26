@@ -14,10 +14,10 @@ A Bluetooth receiver and a Rust command service that runs only the actions you l
   <img src="media/reel-preview.gif" alt="Silent preview of the reel; click for the full video" width="100%">
 </a>
 
-**[Watch the full reel](media/rpi-sizzle-reel.mp4)** (58 seconds)<br>
-<sub>The secure boot and key server scenes are a concept and are not part of this code.</sub>
+**[Watch the full reel](media/rpi-sizzle-reel.mp4)** (90 seconds)<br>
+<sub>Simulated visuals with example values. The secure boot it shows is in <a href="secure-boot/">secure-boot/</a>.</sub>
 
-[How it works](#how-it-works) · [Commands](#commands) · [Build](#build-and-test) · [Install](#install-as-a-service) · [Connect](#connect-from-your-phone) · [Security](#security)
+[How it works](#how-it-works) · [Commands](#commands) · [Build](#build-and-test) · [Install](#install-as-a-service) · [Connect](#connect-from-your-phone) · [Secure boot](#secure-boot) · [Security](#security)
 
 </div>
 
@@ -72,6 +72,7 @@ Messages and actions are set in [`commands.conf`](commands.conf). Send `help` to
 | `commands.conf` | Which messages are accepted |
 | `install.sh` · `*.service` | Setup and the two systemd services |
 | `mcu-wifi-connect` | Root helper that changes Wi-Fi without logging the password |
+| `secure-boot/` | Optional verified boot with a Pico W key server |
 | `media/` | The reel and its preview |
 
 ## Build and test
@@ -114,8 +115,8 @@ Messages are logged to `~/ble-messages.log`, with Wi-Fi passwords hidden.
 ## Secure boot
 
 [secure-boot/](secure-boot/) makes the Pi 4 start only a signed boot system, then boot its
-encrypted kernel after a Pico W releases the key on a button press. Tested in an emulator only,
-not yet on the hardware.
+encrypted kernel after a Pico W releases the key on a button press. It is optional and runs on a
+real Pi 4 and Pico W. Read [what it does not protect against](secure-boot/README.md#what-this-does-not-protect-against) first.
 
 ## Security
 
