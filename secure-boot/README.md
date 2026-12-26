@@ -486,3 +486,7 @@ gcc -I pico tests/wifi_setup_test.c pico/wifi_setup.c -o /tmp/wifi_setup_test &&
 - `ccache` in a Docker cache, which speeds up kernel recompiles. `docker builder prune` clears it.
 
 </details>
+
+## License
+
+Free for noncommercial use, with commercial licenses for sale. See the [main README](../README.md#license).

@@ -21,7 +21,7 @@ waits for someone to press a button on a second board, and only then decrypts th
 **[Watch the 90 second film](media/rpi-sizzle-reel.mp4)**<br>
 <sub>Simulated visuals with example values. The Bluetooth and secure boot code it shows is in this repository.</sub>
 
-[What it does](#what-it-does) · [How it works](#how-it-works) · [Secure boot](#secure-boot) · [Quick start](#quick-start) · [Commands](#commands) · [Status](#status) · [Limits](#security-limits) · [Use it in a product](#using-this-in-a-product)
+[What it does](#what-it-does) · [How it works](#how-it-works) · [Secure boot](#secure-boot) · [Quick start](#quick-start) · [Commands](#commands) · [Status](#status) · [Limits](#security-limits) · [Use it in a product](#using-this-in-a-product) · [License](#license)
 
 </div>
 
@@ -188,6 +188,12 @@ Run the tests on the Pi with `cargo test`. They never reboot it, power it off or
 
 Want this on your own hardware, with your own keys, commands or approval step? [Open an issue](https://github.com/htfpop/rpi4-ble/issues/new) and describe what you are building. Issues are public, so leave out anything confidential.
 
-**License:** none has been chosen yet, so all rights are reserved except in the [third-party parts](THIRD-PARTY-NOTICES.md). You can read and fork the code on GitHub. Ask before you use, change or ship it.
+## License
+
+Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). That covers hobby projects, personal study, schools, charities and government.
+
+**Companies can buy a commercial license.** To use this in a product, a service or your business, [open an issue](https://github.com/htfpop/rpi4-ble/issues/new) to ask for terms.
+
+Keep the [`NOTICE`](NOTICE) line with any copy you share. The [third-party parts](THIRD-PARTY-NOTICES.md) keep their own licenses.
 
 <sub>Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is independent and is not endorsed by Raspberry Pi Ltd.</sub>
