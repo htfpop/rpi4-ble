@@ -8,6 +8,8 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs -o mode=0700 tmpfs /run
+# Text that can be read on a TV.
+screen=$(/usr/share/sbfont/sbfont /usr/share/sbfont /dev/tty1 2>&1)
 
 # With tvmirror.on on the boot drive, add the SSH-to-TV mirror (and a network
 # report) to the system about to start. A failure here never stops the boot.
@@ -22,7 +24,9 @@ add_extras() {
         cp /usr/share/extras/*.service $units/ &&
             cp /usr/share/extras/zz-tvmirror.sh /run/root/etc/profile.d/ &&
             cp /usr/share/extras/secureboot-wifi.sh /usr/share/extras/secureboot-banner.sh /run/root/etc/ &&
-            ln -sf ../tvmirror.service ../secureboot-netdiag.service ../secureboot-banner.service $units/multi-user.target.wants/ &&
+            mkdir -p /run/root/usr/local/lib/secureboot &&
+            cp /usr/share/sbfont/* /run/root/usr/local/lib/secureboot/ &&
+            ln -sf ../tvmirror.service ../secureboot-netdiag.service ../secureboot-banner.service ../secureboot-font.service $units/multi-user.target.wants/ &&
             say "TV mirror installed: SSH sessions will show on the TV"
     else
         say "TV mirror: not a Raspberry Pi OS system"
@@ -70,6 +74,7 @@ for try in $(seq 20); do
 done
 [ -n "$found" ] || refuse "no boot partition"
 say "loader started, boot drive found"
+echo "screen: $screen" >> /run/bootlog
 [ -f /boot/payload.sbb ] || refuse "payload.sbb is missing"
 
 for try in $(seq 20); do [ -e /sys/class/net/wlan0 ] && break; sleep 1; done
@@ -115,7 +120,7 @@ case "$result" in
         cat /run/report > /dev/console
         sed "s/$(printf '\033')\[[0-9;]*m//g" /run/report >> /run/bootlog
         say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded))"
-        printf '\n\033[1;30;42m  ▶  TRANSITIONING to the decrypted kernel                                \033[0m\n' > /dev/console
+        printf '\n\033[30;42m  ▶  TRANSITIONING to the decrypted kernel                                \033[0m\n' > /dev/console
         add_extras
         # The next kernel cannot power-cycle the Wi-Fi chip itself, and fails on a
         # chip that has already been used. So let go of it and cycle it here.

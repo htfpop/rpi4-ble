@@ -5,7 +5,7 @@
 bundle=$1 kernel=$2 original=$3
 e=$(printf '\033')
 C="$e[1;36m" G="$e[1;32m" R="$e[31m" D="$e[2m" B="$e[1m" N="$e[0m"
-PASS="$e[1;30;42m PASS $N" WARN="$e[1;30;43m NOTE $N"
+PASS="$e[30;42m PASS $N" WARN="$e[30;43m NOTE $N"
 
 section() {
     line=$(printf '%*s' $((68 - ${#1})) '' | sed 's/ /─/g')

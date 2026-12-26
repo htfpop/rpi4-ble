@@ -31,13 +31,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     kexec-tools firmware-brcm80211 wpasupplicant xz-utils busybox-static \
     kmod wireless-regdb gcc libc6-dev libssl-dev \
  # raspi-firmware's install script wants a real boot partition, so only unpack it.
- && cd /tmp && apt-get download raspi-firmware && dpkg-deb -x raspi-firmware_*.deb /
+ && cd /tmp && apt-get download raspi-firmware console-setup-linux && dpkg-deb -x raspi-firmware_*.deb / \
+ && dpkg-deb -x console-setup-linux_*.deb /tmp/fonts
 COPY --from=kernel /opt/kernel /opt/kernel
 RUN mkdir -p /usr/lib/modules && cp -r /opt/kernel/root/lib/modules/. /usr/lib/modules/
 COPY loader /tmp/loader
 COPY mkroot.sh /tmp/
 RUN gcc -O2 -Wall -Wextra -o /tmp/sbloader /tmp/loader/sbloader.c -lssl -lcrypto \
- && gcc -O2 -Wall -Wextra -static -o /tmp/wlreset /tmp/loader/wlreset.c && bash /tmp/mkroot.sh
+ && gcc -O2 -Wall -Wextra -static -o /tmp/wlreset /tmp/loader/wlreset.c \
+ && gcc -O2 -Wall -Wextra -static -o /tmp/sbfont /tmp/loader/sbfont.c && bash /tmp/mkroot.sh
 
 # Stage 2: U-Boot, cross-compiled, then everything needed to sign.
 FROM debian:trixie

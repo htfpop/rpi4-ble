@@ -3,7 +3,7 @@
 # Where the kernel was loaded, and that everything passed.
 log=$1 kernel=$2
 e=$(printf '\033')
-C="$e[1;36m" D="$e[2m" N="$e[0m" PANEL="$e[1;30;42m" PASS="$e[1;30;42m PASS $e[0m"
+C="$e[1;36m" D="$e[2m" N="$e[0m" PANEL="$e[30;42m" PASS="$e[30;42m PASS $e[0m"
 line=$(printf '%*s' 51 '' | sed 's/ /─/g')
 
 printf '\n%s── 7  LOAD AND HAND OVER %s%s%s%s\n' "$C" "$N" "$D" "$line" "$N"

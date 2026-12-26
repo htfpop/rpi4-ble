@@ -36,5 +36,18 @@ cp -r /opt/boot/start4.elf /opt/boot/fixup4.dat /opt/boot/overlays /out/sdcard/
 cp control.dtb /out/sdcard/bcm2711-rpi-4-b.dtb
 cp /opt/uboot/u-boot.bin loader.itb /out/sdcard/
 # U-Boot hangs on a Pi 4 unless the UART is enabled.
-printf 'arm_64bit=1\nkernel=u-boot.bin\nenable_uart=1\ndisable_splash=1\n' > /out/sdcard/config.txt
+cat > /out/sdcard/config.txt <<'END'
+arm_64bit=1
+kernel=u-boot.bin
+enable_uart=1
+disable_splash=1
+
+# Fill the TV: no black border, and the standard 1080p TV picture (CEA mode 16).
+# Remove the hdmi_ lines to let the firmware choose the mode by itself.
+disable_overscan=1
+hdmi_group:0=1
+hdmi_mode:0=16
+hdmi_group:1=1
+hdmi_mode:1=16
+END
 du -sh /out/sdcard

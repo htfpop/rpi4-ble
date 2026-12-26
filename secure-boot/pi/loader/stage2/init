@@ -10,9 +10,10 @@ mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs -o mode=0755 tmpfs /run
 mount -t debugfs debugfs /sys/kernel/debug
+/font/sbfont /font /dev/tty1 > /run/screen 2>&1
 e=$(printf '\033')
 C="$e[1;36m" D="$e[2m" N="$e[0m"
-PASS="$e[1;30;42m PASS $N" FAIL="$e[1;97;41m FAIL $N" INFO="$e[1;30;43m INFO $N"
+PASS="$e[30;42m PASS $N" FAIL="$e[1;97;41m FAIL $N" INFO="$e[30;43m INFO $N"
 log=/run/wifidebug.txt
 ui() {
     printf '%s\n' "$*" > /dev/console
@@ -38,6 +39,7 @@ for try in $(seq 25); do
     usleep 200000
 done
 
+ui "$D  Screen: $(cat /run/screen)$N"
 section "A  AS THIS KERNEL FOUND IT"
 wait_chip
 wifi-state regs > /run/after

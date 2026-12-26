@@ -43,6 +43,12 @@ partition stays as it is.
 To go back: `restore-card.bat E:`. If the Pi does not start, `bootlog.txt` on the boot drive
 says how far it got. No `bootlog.txt` but a `uboot-ran.txt` means it stopped before the loader.
 
+### Text size on a TV
+
+`config.txt` asks for a full 1080p TV picture without a black border. Remove its `hdmi_` lines to let
+the firmware choose. `sbfont` then sizes the console text to the screen, about 110 to 120 characters
+a line at any resolution, in the loader, the check stage and (with `tvmirror.on`) the system.
+
 ### If Wi-Fi is missing after a secure boot
 
 The decrypted kernel first runs a small check stage (`pi/loader/stage2`). It shows the Wi-Fi

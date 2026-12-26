@@ -25,6 +25,13 @@ add "$(command -v wpa_supplicant)" /usr/sbin/wpa_supplicant
 add "$(command -v kexec)" /usr/sbin/kexec
 add /tmp/sbloader /usr/sbin/sbloader
 cp /tmp/wlreset $R/usr/sbin/wlreset
+# Larger console text (sbfont.c) for the loader, the check stage and the system.
+F=$R/usr/share/sbfont
+mkdir -p $F
+cp /tmp/sbfont $F/
+for size in 24x12 32x16; do
+    zcat /tmp/fonts/usr/share/consolefonts/Uni3-TerminusBold$size.psf.gz > $F/$size.psf
+done
 cp /tmp/loader/stage2/wifi-state $R/usr/bin/wifi-state
 chmod 755 $R/usr/bin/wifi-state
 # A second, tiny initramfs for the decrypted kernel. It holds no keys.
@@ -34,6 +41,7 @@ cp /usr/bin/busybox /tmp/wlreset $S/bin/
 cp /tmp/loader/stage2/wifi-state $S/bin/
 cp /tmp/loader/stage2/init $S/init
 chmod 755 $S/init $S/bin/*
+cp -r $F $S/font
 ln -s busybox $S/bin/sh
 (cd $S && find . | LC_ALL=C sort | busybox cpio -o -H newc -R 0:0 | gzip -9) > $R/usr/share/stage2.gz
 cp /tmp/loader/init $R/init

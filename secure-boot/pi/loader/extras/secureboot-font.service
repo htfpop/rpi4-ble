@@ -1,0 +1,12 @@
+[Unit]
+Description=Size the console text to the screen
+ConditionPathExists=/dev/fb0
+After=console-setup.service systemd-vconsole-setup.service
+Before=getty@tty1.service secureboot-banner.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/secureboot/sbfont /usr/local/lib/secureboot /dev/tty1 /dev/tty2 /dev/tty3 /dev/tty4 /dev/tty5 /dev/tty6
+
+[Install]
+WantedBy=multi-user.target

@@ -3,7 +3,7 @@
 value() { tr ' ' '\n' < /proc/cmdline | sed -n "s/^sb\.$1=//p" | tail -1; }
 [ "$(value verified)" = 1 ] || exit 0
 e=$(printf '\033')
-G="$e[1;32m" C="$e[1;36m" D="$e[2m" N="$e[0m" PANEL="$e[1;30;42m" PASS="$e[1;30;42m PASS $e[0m"
+G="$e[1;32m" C="$e[1;36m" D="$e[2m" N="$e[0m" PANEL="$e[30;42m" PASS="$e[30;42m PASS $e[0m"
 rule=$(printf '%*s' 70 '' | sed 's/ /─/g')
 banner() {
     printf '\n %s%-70s%s\n' "$PANEL" "   SECURE BOOT PASSED   ·   VERIFIED AND DECRYPTED" "$N"

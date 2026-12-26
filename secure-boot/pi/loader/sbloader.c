@@ -50,8 +50,8 @@ static FILE *screen, *logfile;
 #define PLAIN "\033[0m"
 #define DIM "\033[2m"
 #define BOLD "\033[1m"
-#define BADGE_PASS "\033[1;30;42m PASS \033[0m"
-#define BADGE_WAIT "\033[1;30;43m WAIT \033[0m"
+#define BADGE_PASS "\033[30;42m PASS \033[0m"
+#define BADGE_WAIT "\033[30;43m WAIT \033[0m"
 #define BADGE_FAIL "\033[1;97;41m FAIL \033[0m"
 
 /* To the screen as written; to the log with the colour codes removed. */
