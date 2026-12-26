@@ -117,18 +117,18 @@ case "$result" in
         say "Linux accepted the kernel (kexec_loaded=$(cat /sys/kernel/kexec_loaded))"
         printf '\n\033[1;30;42m  ▶  TRANSITIONING to the decrypted kernel                                \033[0m\n' > /dev/console
         add_extras
-        # kexec skips the power cycle the Wi-Fi chip normally gets. Removing its
-        # SD controller switches the chip off, so the next kernel starts it fresh.
+        # The next kernel cannot power-cycle the Wi-Fi chip itself, and fails on a
+        # chip that has already been used. So let go of it and cycle it here.
         wifi=$(readlink -f /sys/class/net/wlan0/device)
         host=${wifi%%/mmc_host/*}
         killall wpa_supplicant 2>/dev/null
         ip link set wlan0 down
         /usr/sbin/modprobe -r brcmfmac_cyw brcmfmac_wcc brcmfmac 2>/dev/null
-        if [ "$host" != "$wifi" ] && echo "${host##*/}" > "$host/driver/unbind"; then
-            say "Wi-Fi chip switched off (${host##*/})"
-            sleep 2
+        [ "$host" != "$wifi" ] && echo "${host##*/}" > "$host/driver/unbind"
+        if result=$(wlreset 2>&1); then
+            say "Wi-Fi chip reset: $result"
         else
-            say "could not switch off the Wi-Fi chip"
+            say "could not reset the Wi-Fi chip: $result"
         fi
         say "transitioning to the decrypted kernel"
         umount /boot

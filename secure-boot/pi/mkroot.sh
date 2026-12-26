@@ -24,6 +24,7 @@ add "$(command -v kmod)" /usr/sbin/modprobe
 add "$(command -v wpa_supplicant)" /usr/sbin/wpa_supplicant
 add "$(command -v kexec)" /usr/sbin/kexec
 add /tmp/sbloader /usr/sbin/sbloader
+add /tmp/wlreset /usr/sbin/wlreset
 cp /tmp/loader/init $R/init
 cp /tmp/loader/report.sh $R/usr/bin/sbreport
 chmod 755 $R/usr/bin/sbreport

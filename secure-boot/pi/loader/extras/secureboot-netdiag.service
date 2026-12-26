@@ -1,5 +1,5 @@
 [Unit]
-Description=Restart Wi-Fi if it did not come up, and report to the boot drive
+Description=Report the network state to the boot drive
 
 [Service]
 ExecStart=/bin/sh /etc/secureboot-wifi.sh
