@@ -37,7 +37,7 @@ These statements assume that U-Boot itself was not replaced, because nothing che
 
 ## How it boots
 
-![Boot chain: U-Boot, signed loader, key release by the Pico W, decryption, Raspberry Pi OS kernel](../docs/img/boot-chain.svg)
+![Boot chain: U-Boot, signed loader, key release by the Pico W, decryption, Raspberry Pi OS kernel](https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/boot-chain.svg)
 
 1. The Pi's firmware starts U-Boot from the card.
 2. U-Boot checks the signature on `loader.itb` and refuses to start it if the check fails.
@@ -48,7 +48,7 @@ These statements assume that U-Boot itself was not replaced, because nothing che
    directly.
 6. For a kernel, a short check stage restarts the Wi-Fi chip if needed, then starts Raspberry Pi OS.
 
-![Key release: the Pi finds the Pico, both authenticate, BOOTSEL is pressed, the key is sent](../docs/img/key-release.svg)
+![Key release: the Pi finds the Pico, both authenticate, BOOTSEL is pressed, the key is sent](https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/key-release.svg)
 
 The Pi finds the Pico with a UDP broadcast, so the Pico needs no fixed address. The reply is not
 trusted by itself: the TLS certificates decide whether the Pi is talking to your Pico.

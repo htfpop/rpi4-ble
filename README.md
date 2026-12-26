@@ -15,7 +15,7 @@ waits for someone to press a button on a second board, and only then decrypts th
 ![AES-256-GCM](https://img.shields.io/badge/Encrypted-AES--256--GCM-30A14E?style=for-the-badge)
 
 <a href="media/rpi-sizzle-reel.mp4">
-  <img src="media/reel-preview.gif" alt="Silent preview of the 90 second film; click for the full video" width="100%">
+  <img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/media/reel-preview.gif" alt="Silent preview of the 90 second film; click for the full video" width="100%">
 </a>
 
 **[Watch the 90 second film](media/rpi-sizzle-reel.mp4)**<br>
@@ -32,36 +32,36 @@ waits for someone to press a button on a second board, and only then decrypts th
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/img/phone.jpg" alt="A phone sends led on over Bluetooth, gets the reply GPIO17 high, and the light on the Pi turns on" width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/phone.jpg" alt="A phone sends led on over Bluetooth, gets the reply GPIO17 high, and the light on the Pi turns on" width="100%">
 <h3>Control it from your phone</h3>
 Send <code>status</code>, <code>ip</code> or <code>led on</code> from any Bluetooth LE terminal app and read the reply on the same screen. This needs no network, monitor or keyboard.
 </td>
 <td width="50%" valign="top">
-<img src="docs/img/allowlist.jpg" alt="The message format disk is rejected in red beside the list of allowed commands" width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/allowlist.jpg" alt="The message format disk is rejected in red beside the list of allowed commands" width="100%">
 <h3>Only the commands you list</h3>
 Each message is matched against a short text file. Anything else gets <code>unknown command, send help</code>. A message never reaches a shell.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/img/signature.jpg" alt="Two rows of bytes, with the one changed byte in red. Change one byte. It stops." width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/signature.jpg" alt="Two rows of bytes, with the one changed byte in red. Change one byte. It stops." width="100%">
 <h3>Signed, or it does not start</h3>
 U-Boot checks an RSA-4096 signature on the boot image before running it. Change one byte and the boot stops.
 </td>
 <td width="50%" valign="top">
-<img src="docs/img/key-press.jpg" alt="A finger presses the BOOTSEL button on the Pico W. No press, no key." width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/key-press.jpg" alt="A finger presses the BOOTSEL button on the Pico W. No press, no key." width="100%">
 <h3>A person approves every start</h3>
 The Pi boots from an encrypted kernel. A Pico W holds the key and releases it only after someone presses its button.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/img/decrypt.jpg" alt="Black encrypted tiles turn into red decrypted ones. Decrypting in memory." width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/decrypt.jpg" alt="Black encrypted tiles turn into red decrypted ones. Decrypting in memory." width="100%">
 <h3>Decrypted in memory</h3>
 The loader checks the kernel's signature and its AES-256-GCM tag, then starts it. If either check fails, nothing runs.
 </td>
 <td width="50%" valign="top">
-<img src="docs/img/remote-desktop.jpg" alt="Hands typing on a laptop that shows the Pi's desktop, with the Pi 4 beside it" width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/remote-desktop.jpg" alt="Hands typing on a laptop that shows the Pi's desktop, with the Pi 4 beside it" width="100%">
 <h3>Your normal system afterwards</h3>
 Raspberry Pi OS starts as usual, with your files and services. Add <code>xrdp</code> to use its desktop from a laptop.
 </td>
@@ -72,7 +72,7 @@ Raspberry Pi OS starts as usual, with your files and services. Add <code>xrdp</c
 
 ## How it works
 
-<img src="docs/img/architecture.svg" alt="A phone sends a message over Bluetooth LE to ble-messages (Python), which passes it through a local socket to mcu-cmd (Rust). Only messages listed in commands.conf run an action: GPIO and LED, Wi-Fi, status, power or speed test." width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/architecture.svg" alt="A phone sends a message over Bluetooth LE to ble-messages (Python), which passes it through a local socket to mcu-cmd (Rust). Only messages listed in commands.conf run an action: GPIO and LED, Wi-Fi, status, power or speed test." width="100%">
 
 - **[`ble-messages.py`](ble-messages.py)** receives each message over the Nordic UART Service and sends back a one-line reply.
 - **[`mcu-cmd`](src/main.rs)** is a Rust service with no third-party crates. It listens on a local socket that only its own user can open, and runs a fixed set of built-in actions.
@@ -84,7 +84,7 @@ Both services start at boot and restart if they fail. Wi-Fi passwords are kept o
 
 Optional, and separate from the Bluetooth part. Your Raspberry Pi OS keeps its files and services. The boot settings in `config.txt` are replaced, and the installer backs up the originals first.
 
-<img src="docs/img/boot-chain.svg" alt="Secure boot in five stages: U-Boot, which is not itself checked, verifies the loader; the loader verifies the payload; a person presses BOOTSEL on the Pico W to release the key; the payload is decrypted in memory; the normal Raspberry Pi OS kernel starts." width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/boot-chain.svg" alt="Secure boot in five stages: U-Boot, which is not itself checked, verifies the loader; the loader verifies the payload; a person presses BOOTSEL on the Pico W to release the key; the payload is decrypted in memory; the normal Raspberry Pi OS kernel starts." width="100%">
 
 | Stage | Protection |
 | --- | --- |
@@ -95,7 +95,7 @@ Optional, and separate from the Bluetooth part. Your Raspberry Pi OS keeps its f
 
 The screen shows each step as it happens: which board the Pi connected to, which certificate it accepted, and the kernel's bytes before and after decryption.
 
-<img src="docs/img/boot-loader.png" alt="Boot loader output: the kernel is decrypted, recognised as Linux, and every check has passed" width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/boot-loader.png" alt="Boot loader output: the kernel is decrypted, recognised as Linux, and every check has passed" width="100%">
 
 <div align="center"><sub>Loader output, drawn from a sample run.</sub></div>
 
@@ -184,7 +184,7 @@ Run the tests on the Pi with `cargo test`. They never reboot it, power it off or
 
 ## Using this in a product
 
-<img src="docs/img/hero.jpg" alt="A Raspberry Pi 4 and a Pico W, status lights green, on a dark surface" width="100%">
+<img src="https://cdn.jsdelivr.net/gh/htfpop/rpi4-ble@main/docs/img/hero.jpg" alt="A Raspberry Pi 4 and a Pico W, status lights green, on a dark surface" width="100%">
 
 Want this on your own hardware, with your own keys, commands or approval step? [Open an issue](https://github.com/htfpop/rpi4-ble/issues/new) and describe what you are building. Issues are public, so leave out anything confidential.
 
